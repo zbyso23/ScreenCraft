@@ -116,10 +116,13 @@ def mutter_state(name):
     return [('u', 7), mons, logical, DICT({'layout-mode': ('u', L['mode'])})]
 
 def png_rgba(name, path):
-    """Whole-desktop screenshot as GNOME renders it (largest scale), RGBA, filter 0."""
-    w, h = LAYOUTS[name]['image']
+    """Whole-desktop screenshot as GNOME renders it (largest scale), RGBA, filter 0.
+    'window': what the compositor's interactive picker returns for one window."""
+    w, h = LAYOUTS[name]['image'] if name in LAYOUTS else (300, 200)
     px = lambda r, g, b: bytes((r, g, b, 255))
-    if name == 'hidpi':
+    if name == 'window':
+        raw = (b'\0' + px(90, 60, 200) * w) * h
+    elif name == 'hidpi':
         red, green, black, blue = px(200, 30, 30), px(30, 200, 60), px(0, 0, 0), px(0, 0, 255)
         top = b'\0' + red * 2048 + blue * 20 + green * (w - 2068)       # marker at primary's top-left
         mid = b'\0' + red * 2048 + green * (w - 2048)
@@ -169,11 +172,13 @@ def main():
                     sender = get['sender'](msg).decode().lstrip(':').replace('.', '_')
                     handle = f"/org/freedesktop/portal/desktop/request/{sender}/{opts['handle_token']}"
                     reply(conn, msg, [('o', handle)]); flush(conn)
-                    n += 1; file = D / f'portal shot {n}.png'
+                    n += 1
+                    out = Path(ctl.get('dir') or os.environ['XDG_RUNTIME_DIR']); out.mkdir(parents=True, exist_ok=True)
+                    file = out / f'portal shot {n}.png'
                     code = ctl.get('response', 0)
                     results = {}
                     if code == 0:
-                        png_rgba(ctl.get('layout', 'hidpi'), file)
+                        png_rgba('window' if opts.get('interactive') else ctl.get('layout', 'hidpi'), file)
                         results['uri'] = ('s', 'file://' + str(file).replace(' ', '%20'))
                     log(call='Screenshot', parent=parent, interactive=opts.get('interactive'),
                         modal=opts.get('modal'), handle=handle, file=str(file) if code == 0 else None)

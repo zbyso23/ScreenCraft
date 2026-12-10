@@ -79,8 +79,7 @@ fn run() -> Res<()> {
             println!("crop={r}");
             return Ok(());
         }
-        Action::Window => require_x11("--window")?,
-        Action::Capture => {}
+        Action::Window | Action::Capture => {}
     }
     let dir = config::expand(&c.directory)?;
     let ts = storage::timestamp()?;
