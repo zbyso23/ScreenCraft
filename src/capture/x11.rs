@@ -3,6 +3,7 @@ use super::{Image as Source, Monitor, Rect, primary, xlib::*};
 use crate::{
     cursor::Cursor,
     pixel::{Converter, Format},
+    png::Rgb,
 };
 use std::{
     ffi::{CString, c_int, c_ulong, c_void},
@@ -14,6 +15,18 @@ use std::{
         atomic::{AtomicI32, Ordering},
     },
 };
+/// One RGB8 color in a TrueColor pixel with the given channel masks.
+pub(crate) fn pack(masks: [u32; 3], r: u8, g: u8, b: u8) -> u32 {
+    let ch = |mask: u32, c: u8| {
+        if mask == 0 {
+            return 0;
+        }
+        let shift = mask.trailing_zeros();
+        let max = mask >> shift;
+        ((u32::from(c) * max + 127) / 255) << shift
+    };
+    ch(masks[0], r) | ch(masks[1], g) | ch(masks[2], b)
+}
 static X_LOCK: Mutex<()> = Mutex::new(());
 static ERR: AtomicI32 = AtomicI32::new(0);
 unsafe extern "C" fn on_error(_: Dpy, e: *mut XErrorEvent) -> c_int {
@@ -82,6 +95,48 @@ impl Shot {
     }
     pub(crate) fn ximage(&self) -> *mut XImage {
         self.image.0.as_ptr()
+    }
+    /// Fills the whole shot with `img` resampled to the shot's size (area average when
+    /// shrinking, nearest when enlarging). Used for a frozen image from another source.
+    pub(crate) fn paint(&mut self, img: &Rgb) -> io::Result<()> {
+        let (w, h) = (self.rect.width as usize, self.rect.height as usize);
+        let (iw, ih) = (img.width as usize, img.height as usize);
+        if iw == 0 || ih == 0 || img.data.len() != iw * ih * 3 {
+            return Err(io::Error::other("invalid backdrop image"));
+        }
+        let span = |i: usize, n: usize, m: usize| {
+            let a = i * m / n;
+            (a, ((i + 1) * m / n).max(a + 1).min(m))
+        };
+        let xs: Vec<(usize, usize)> = (0..w).map(|x| span(x, w, iw)).collect();
+        let im = unsafe { self.image.0.as_ref() };
+        let data = unsafe { slice::from_raw_parts_mut(im.data.cast::<u8>(), self.stride * h) };
+        let (n, be, masks) = (self.bpp, self.big_endian, self.masks);
+        let mut sum = vec![0u32; w * 3];
+        for (y, row) in data.chunks_exact_mut(self.stride).enumerate() {
+            let (y0, y1) = span(y, h, ih);
+            sum.fill(0);
+            for sy in y0..y1 {
+                let src = &img.data[sy * iw * 3..(sy + 1) * iw * 3];
+                for (x, &(x0, x1)) in xs.iter().enumerate() {
+                    for p in src[x0 * 3..x1 * 3].chunks_exact(3) {
+                        sum[x * 3] += u32::from(p[0]);
+                        sum[x * 3 + 1] += u32::from(p[1]);
+                        sum[x * 3 + 2] += u32::from(p[2]);
+                    }
+                }
+            }
+            for (x, (&(x0, x1), out)) in xs.iter().zip(row.chunks_exact_mut(n)).enumerate() {
+                let cnt = ((x1 - x0) * (y1 - y0)) as u32;
+                let c = |i: usize| ((sum[x * 3 + i] + cnt / 2) / cnt) as u8;
+                let p = pack(masks, c(0), c(1), c(2));
+                for (i, v) in out.iter_mut().enumerate() {
+                    let s = if be { n - 1 - i } else { i };
+                    *v = (p >> (8 * s)) as u8
+                }
+            }
+        }
+        Ok(())
     }
     /// Halve every color channel in place (dimmed overlay background).
     pub(crate) fn dim(&mut self) {

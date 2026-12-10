@@ -1,6 +1,6 @@
 # Předávka: na čem pokračovat
 
-Stav k 2026-12-10, větev `master`, verze 0.3.1. Vedlejší větve `claude/crop-window-mcp` a `claude/wayland-portal` jsou celé zamergované (PR #1–#3).
+Stav k 2026-12-10, větev `master`, verze 0.3.2. Vedlejší větve `claude/crop-window-mcp` a `claude/wayland-portal` jsou celé zamergované (PR #1–#3).
 
 ## Hotovo
 
@@ -11,15 +11,18 @@ Stav k 2026-12-10, větev `master`, verze 0.3.1. Vedlejší větve `claude/crop-
   - `tests/wayland_test.py` po selhání zabije svůj dbus-daemon (dřív zůstal viset a s ním celý `run.sh`).
   - README, help v `src/cli.rs`, REPORT, ROADMAP, `bin/` a `SHA256SUMS` aktualizované. `./tests/run.sh` celý PASS.
 
+- **0.3.2:** `--set-crop` na Waylandu. `wayland::desktop()` vrátí celou plochu z portálu (neinteraktivně) a k ní layout z Mutteru. Overlay (`ui::crop_frozen`) ji vykreslí ztlumenou do pixmapy v Xwaylandu (`x11::Shot::paint`, průměr plochy při zmenšení). Okno je spravované, ne override-redirect, protože to by v Xwaylandu nedostalo fokus klávesnice. Nastavuje `_NET_WM_STATE_FULLSCREEN`+`ABOVE` a `_NET_WM_FULLSCREEN_MONITORS` přes všechny monitory, skutečnou polohu okna sleduje přes ConfigureNotify. Grab myši a klávesnice je jen bonus. `ui::View` převádí mezi layoutem a rootem Xwaylandu: měřítko 1 (logické pixely) i 2 (nativní škálování), jiný poměr stran = chyba. Bez `DISPLAY` vypíše „needs Xwayland“.
+  - Testy: `wayland_test.py` (Xvfb 2304×768 i 4608×1536 jako Xwayland, ověření ztlumeného obrazu z portálu, tažení, Enter, předvybraný výřez, Esc), unit test `view_maps_layout_and_xwayland_root`. `Desk` (XTest) se přesunul do `tests/x11_fixture.py`.
+
 ## Další kroky
 
 1. Smoke test na skutečném GNOME (Ubuntu 24.04 Wayland a 26.04):
    - dialog s povolením při prvním spuštění z terminálu a pak z klávesové zkratky (největší riziko: GNOME může dialog zablokovat, když aplikace nemá okno),
    - kam portál ukládá soubor (temp vs. `~/Pictures`) a jestli tam po snímku nezůstávají duplikáty,
    - rozměry PNG při zlomkovém škálování (125 %, 150 %) a s monitory o různém DPI,
-   - interaktivní `--window` (UI GNOME, zrušení).
-2. Wayland fáze 2 (ROADMAP 0.4): `--set-crop` přes Xwayland overlay se zmrazeným obrazem z portálu.
-3. MCP okna bez GNOME Shell extension: posoudit izolovanou relaci (headless kompozitor / Xvfb) pro automatizaci vs. interaktivní portál; extension až jako poslední možnost.
+   - interaktivní `--window` (UI GNOME, zrušení),
+   - `--set-crop`: jestli Mutter okno opravdu roztáhne přes všechny monitory (indexy `_NET_WM_FULLSCREEN_MONITORS` z RandR Xwaylandu), jestli dostane fokus klávesnice při spuštění z klávesové zkratky, jestli root Xwaylandu odpovídá layoutu (s `xwayland-native-scaling` i bez něj) a jestli dialog s povolením portálu nepřekryje overlay.
+2. MCP okna bez GNOME Shell extension: posoudit izolovanou relaci (headless kompozitor / Xvfb) pro automatizaci vs. interaktivní portál; extension až jako poslední možnost.
 
 ## Jak testovat
 

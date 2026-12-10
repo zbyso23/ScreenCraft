@@ -47,7 +47,7 @@ Settings (saved to config.ini, nothing is captured):
   --set-dir PATH   save the output directory (created if it does not exist)
 Output:  --dir PATH (created if missing), --cursor/--no-cursor, --silent
 Config:  $XDG_CONFIG_HOME/screencraft/config.ini (default ~/.config)
-Wayland: capture via xdg-desktop-portal; --set-crop and the cursor are X11 only.";
+Wayland: capture via xdg-desktop-portal; --set-crop needs Xwayland; no cursor.";
 fn path_arg(a: &mut impl Iterator<Item = OsString>, name: &str) -> Result<PathBuf, String> {
     let p = a.next().ok_or(format!("{name} needs a path"))?;
     if p.is_empty() || p.to_string_lossy().starts_with("--") {

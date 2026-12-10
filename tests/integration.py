@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory(prefix='screencraft-integration-') as td:
     d=Path(td); cfg=d/'config'; home=d/'home'; home.mkdir(); dest=d/'new'/'shots'
     with xvfb(1600,800) as (display, desk):
         env=env_for(display,cfg); env['HOME']=str(home)
-        assert b'0.3.1' in run(env,'--version').stdout; assert b'--cursor' in run(env,'--help').stdout
+        assert b'0.3.2' in run(env,'--version').stdout; assert b'--cursor' in run(env,'--help').stdout
         run(env,'--unknown',success=False); run(env,'--dir',success=False); passed('CLI help/version and invalid arguments')
         desk.rect(0,0,1600,800,0x112233); desk.rect(0,0,800,800,0x00ff00); desk.rect(800,100,400,600,0x0000ff); desk.rect(1200,100,400,600,0x123456); desk.flush()
         p=path(run(env,'--silent','--dir',dest)); im=png(p); assert im[:2]==(1600,800); assert pixel(im,1,1)==(0,255,0); assert pixel(im,850,150)==(0,0,255); assert pixel(im,1250,150)==(18,52,86); passed('single-monitor PNG dimensions, CRC, DEFLATE, colors, nested directory')

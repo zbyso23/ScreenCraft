@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import zlib
+from x11_fixture import xvfb, Desk
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else 'target/release').resolve()
 BIN, MCP = ROOT / 'screencraft', ROOT / 'screencraft-mcp'
@@ -97,8 +98,34 @@ with tempfile.TemporaryDirectory(prefix='screencraft-wayland-') as td:
         passed('saved crop and --crop in layout coordinates (scaled, clipped), --full')
 
         _, err = run('--silent', '--dir', out, '--cursor'); assert 'cursor is not available' in err
-        _, err = run('--set-crop', ok=False); assert 'not available on Wayland' in err, err
-        passed('--cursor warns; --set-crop refused on Wayland')
+        _, err = run('--set-crop', ok=False); assert 'needs Xwayland' in err, err
+        passed('--cursor warns; --set-crop without Xwayland refused')
+
+        # --set-crop: the portal's frozen desktop in a fullscreen Xwayland window (Xvfb stands in).
+        # Xwayland's root is in layout pixels (scale 1) or, with native scaling, physical (scale 2).
+        saved = (cfg / 'screencraft/config.ini').read_text()
+        for k in (1, 2):
+            with xvfb(2304 * k, 768 * k) as (display, fixture):
+                e, x, S = dict(env, DISPLAY=display), Desk(fixture), (lambda v: v * k)
+                def overlay():
+                    p = subprocess.Popen([str(BIN), '--set-crop'], env=e, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                    time.sleep(1.0); assert p.poll() is None, p.communicate(); return p
+                (cfg / 'screencraft/config.ini').write_text(''); ctl(layout='hidpi'); calls(); p = overlay()
+                assert x.pixel(S(500), S(300)) == (100, 15, 15)      # left monitor, dimmed red
+                assert x.pixel(S(1026), S(3)) == (0, 0, 127)         # marker at the primary's top-left
+                x.drag(S(100), S(100), S(300) - 1, S(200) - 1); x.key('ret')
+                so, err = p.communicate(timeout=10); assert p.returncode == 0, (so, err)
+                assert so.decode().strip() == 'crop=100,100,200,100', (k, so)
+                assert 'crop=100,100,200,100' in (cfg / 'screencraft/config.ini').read_text()
+                assert [c['call'] for c in calls()] == ['Register', 'GetCurrentState', 'Screenshot']
+                p = overlay()
+                assert x.pixel(S(150), S(150)) == (200, 30, 30)      # saved crop preselected, bright
+                x.key('esc'); so, err = p.communicate(timeout=10)
+                assert p.returncode == 1 and b'cancelled' in err, (p.returncode, err)
+                assert 'crop=100,100,200,100' in (cfg / 'screencraft/config.ini').read_text()
+                assert x.children() == [], 'overlay window left behind'
+        (cfg / 'screencraft/config.ini').write_text(saved)
+        passed('--set-crop on Wayland: frozen portal image, layout coordinates at Xwayland scale 1 and 2, Esc')
 
         # --window: the compositor's interactive picker; the image comes back as is, no Mutter needed.
         calls(); path, _ = run('--window', '--silent', '--dir', out)

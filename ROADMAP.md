@@ -35,7 +35,7 @@
 
 ## 0.4 — Wayland, fáze 2 (návrh)
 
-- [ ] `--set-crop` na Waylandu: stávající overlay přes Xwayland (fullscreen okno), zmrazený obraz z portálu.
+- [x] `--set-crop` na Waylandu: overlay jako fullscreen okno v Xwaylandu nad zmrazeným obrazem z portálu (0.3.2; na skutečném GNOME neověřeno).
 - [x] `--window` na Waylandu: interaktivní portál (nativní UI kompozitoru), hotovo v 0.3.1.
 - [ ] MCP okna bez GNOME Shell extension, varianty k posouzení:
   - izolovaná relace (headless kompozitor typu cage/weston nebo Xvfb): MCP spustí cílovou aplikaci samostatně a snímá její výstup; vhodné pro automatizaci, ne pro živou plochu uživatele;

@@ -195,6 +195,10 @@ pub const BUTTON_PRESS: c_int = 4;
 pub const BUTTON_RELEASE: c_int = 5;
 pub const MOTION_NOTIFY: c_int = 6;
 pub const EXPOSE: c_int = 12;
+pub const MAP_NOTIFY: c_int = 19;
+pub const CONFIGURE_NOTIFY: c_int = 22;
+pub const STRUCTURE_NOTIFY_MASK: c_long = 1 << 17;
+pub const XA_ATOM: Atom = 4;
 pub const KEY_PRESS_MASK: c_long = 1;
 pub const BUTTON_PRESS_MASK: c_long = 1 << 2;
 pub const BUTTON_RELEASE_MASK: c_long = 1 << 3;
@@ -273,6 +277,16 @@ unsafe extern "C" {
     ) -> c_int;
     pub fn XSendEvent(d: Dpy, w: XID, propagate: c_int, mask: c_long, ev: *mut XEvent) -> c_int;
     pub fn XMapRaised(d: Dpy, w: XID) -> c_int;
+    pub fn XChangeProperty(
+        d: Dpy,
+        w: XID,
+        property: Atom,
+        kind: Atom,
+        format: c_int,
+        mode: c_int,
+        data: *const u8,
+        n: c_int,
+    ) -> c_int;
     // Overlay UI.
     pub fn XCreateWindow(
         d: Dpy,

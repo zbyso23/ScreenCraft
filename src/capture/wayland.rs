@@ -370,39 +370,61 @@ pub fn capture_interactive() -> io::Result<Shot> {
         source: "portal_interactive",
     })
 }
-pub fn capture(area: Area) -> io::Result<Shot> {
+/// The whole desktop from the portal, with the monitor layout it covers.
+pub struct Desktop {
+    pub img: png::Rgb,
+    /// Layout rectangle the image covers (image pixels when Mutter is unavailable).
+    pub stage: Rect,
+    /// Monitors in layout coordinates; empty without Mutter.
+    pub monitors: Vec<Monitor>,
+    /// Why the layout is unknown (no Mutter).
+    pub layout_error: Option<io::Error>,
+}
+/// Non-interactive portal screenshot of the whole desktop plus the Mutter layout.
+pub fn desktop() -> io::Result<Desktop> {
     let bus = Bus::session()?;
     register_app(&bus);
     let layout = display_layout(&bus);
     let file = portal_screenshot(&bus, false)?;
-    let bytes = take_file(&file);
-    let img = png::decode(&bytes?)?;
-    let (stage, monitors) = match &layout {
-        Ok(l) => (
-            l.stage().ok_or_else(|| bad("empty layout"))?,
-            l.monitors.clone(),
-        ),
+    let img = png::decode(&take_file(&file)?)?;
+    Ok(match layout {
+        Ok(l) => Desktop {
+            stage: l.stage().ok_or_else(|| bad("empty layout"))?,
+            monitors: l.monitors,
+            img,
+            layout_error: None,
+        },
         // Without Mutter (non-GNOME): image pixels are the coordinates; primary unknown.
-        Err(_) => (
-            Rect {
+        Err(e) => Desktop {
+            stage: Rect {
                 x: 0,
                 y: 0,
                 width: img.width,
                 height: img.height,
             },
-            vec![],
-        ),
-    };
+            monitors: vec![],
+            img,
+            layout_error: Some(e),
+        },
+    })
+}
+pub fn capture(area: Area) -> io::Result<Shot> {
+    let Desktop {
+        img,
+        stage,
+        monitors,
+        layout_error,
+    } = desktop()?;
     let (want, source) = match area {
         Area::Layout(r) => (r, "region"),
         Area::Primary => match primary(&monitors) {
             Ok(r) => (r, "primary_monitor"),
             Err(e) => {
-                return Err(match layout {
-                    Err(le) => io::Error::other(format!(
+                return Err(match layout_error {
+                    Some(le) => io::Error::other(format!(
                         "cannot find the primary monitor ({le}); set a crop area instead"
                     )),
-                    Ok(_) => e,
+                    None => e,
                 });
             }
         },

@@ -23,7 +23,7 @@ enum Prop {
     Longs(Vec<i64>),
 }
 impl Conn {
-    fn atom(&self, name: &str) -> Atom {
+    pub(crate) fn atom(&self, name: &str) -> Atom {
         let n = CString::new(name).unwrap_or_default();
         unsafe { XInternAtom(self.dpy(), n.as_ptr(), 0) }
     }

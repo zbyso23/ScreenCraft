@@ -20,13 +20,23 @@ fn is_wayland() -> bool {
         env::var_os("WAYLAND_DISPLAY").as_deref(),
     )
 }
-fn require_x11(what: &str) -> io::Result<()> {
-    if is_wayland() {
-        return Err(io::Error::other(format!(
-            "{what} is not available on Wayland yet; set the area with --crop/crop= in the config or the MCP set_crop tool"
-        )));
+/// Wayland: freeze the desktop through the portal, select on it in an Xwayland window.
+/// The result is in GNOME layout coordinates, like `crop=` on Wayland.
+fn set_crop_wayland(initial: Option<capture::Rect>) -> io::Result<Option<capture::Rect>> {
+    if env::var_os("DISPLAY").is_none_or(|d| d.is_empty()) {
+        return Err(io::Error::other(
+            "--set-crop on Wayland needs Xwayland (DISPLAY is not set); use --crop/crop= instead",
+        ));
     }
-    Ok(())
+    let desk = wayland::desktop()?;
+    let conn = Conn::open()?;
+    let view = ui::View::new(desk.stage, conn.root_rect())?;
+    let bg = ui::Backdrop {
+        img: &desk.img,
+        view,
+        primary: capture::primary(&desk.monitors).ok(),
+    };
+    ui::crop_frozen(&conn, initial, &bg)
 }
 /// Absolute (or ~-relative) form of a directory given on the command line.
 fn stable_dir(p: &Path) -> io::Result<PathBuf> {
@@ -67,11 +77,16 @@ fn run() -> Res<()> {
             return Ok(());
         }
         Action::SetCrop => {
-            require_x11("--set-crop")?;
-            let conn = Conn::open()?;
-            let picked = ui::run(&conn, Mode::Crop(c.crop), None)?;
-            drop(conn);
-            let Some(Picked::Crop(r)) = picked else {
+            let picked = if is_wayland() {
+                set_crop_wayland(c.crop)?
+            } else {
+                let conn = Conn::open()?;
+                match ui::run(&conn, Mode::Crop(c.crop), None)? {
+                    Some(Picked::Crop(r)) => Some(r),
+                    _ => None,
+                }
+            };
+            let Some(r) = picked else {
                 return Err(io::Error::other("selection cancelled; crop unchanged").into());
             };
             let cfg = config::update("crop", Some(&r.to_string()))?;

@@ -12,15 +12,12 @@ import sys
 import tempfile
 import time
 import zlib
-from x11_fixture import xvfb, env_for, bind
+from x11_fixture import xvfb, env_for, bind, Desk
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else 'target/release').resolve()
 BIN, MCP = ROOT / 'screencraft', ROOT / 'screencraft-mcp'
 P, U, I, UI = C.c_void_p, C.c_ulong, C.c_int, C.c_uint
 PASS = 0
-KEYS = {'esc': 0xff1b, 'ret': 0xff0d, 'left': 0xff51, 'up': 0xff52, 'right': 0xff53,
-        'down': 0xff54, 'shift': 0xffe1, 'ctrl': 0xffe3}
-
 def passed(name):
     global PASS
     PASS += 1
@@ -42,45 +39,6 @@ def png(file):
     return w, h, rows
 
 def px(im, x, y): return tuple(im[2][y][x*3:x*3+3])
-
-class Desk:
-    """Windows and XTest input on the fixture display (a separate client from ScreenCraft)."""
-    def __init__(self, desk):
-        self.f = desk; x = self.x = desk.x; self.d = desk.d; self.t = C.CDLL('libXtst.so.6')
-        self.create = bind(x, 'XCreateSimpleWindow', U, P, U, I, I, UI, UI, UI, U, U)
-        self.map = bind(x, 'XMapWindow', I, P, U); self.name = bind(x, 'XStoreName', I, P, U, C.c_char_p)
-        self.kc = bind(x, 'XKeysymToKeycode', C.c_ubyte, P, U)
-        self.motion = bind(self.t, 'XTestFakeMotionEvent', I, P, I, I, I, U)
-        self.button = bind(self.t, 'XTestFakeButtonEvent', I, P, UI, I, U)
-        self.keyev = bind(self.t, 'XTestFakeKeyEvent', I, P, UI, I, U)
-        self.tree = bind(x, 'XQueryTree', I, P, U, C.POINTER(U), C.POINTER(U), C.POINTER(C.POINTER(U)), C.POINTER(UI))
-        self.free = bind(x, 'XFree', I, P)
-    def background(self, color):
-        bind(self.x, 'XSetWindowBackground', I, P, U, U)(self.d, self.f.root, color)
-        bind(self.x, 'XClearWindow', I, P, U)(self.d, self.f.root); self.sync()
-    def sync(self, pause=0.04): self.f.flush(); time.sleep(pause)
-    def window(self, title, x, y, w, h, color):
-        win = self.create(self.d, self.f.root, x, y, w, h, 0, 0, color)
-        self.name(self.d, win, title.encode()); self.map(self.d, win); self.sync(0.1); return win
-    def children(self):
-        r, p, kids, n = U(), U(), C.POINTER(U)(), UI()
-        self.tree(self.d, self.f.root, C.byref(r), C.byref(p), C.byref(kids), C.byref(n))
-        out = [kids[i] for i in range(n.value)]
-        if kids: self.free(C.cast(kids, P))
-        return out
-    def move(self, x, y): self.motion(self.d, -1, int(x), int(y), 0); self.sync()
-    def press(self, b=1): self.button(self.d, b, 1, 0); self.sync()
-    def release(self, b=1): self.button(self.d, b, 0, 0); self.sync()
-    def drag(self, x0, y0, x1, y1):
-        self.move(x0, y0); self.press()
-        for i in range(1, 6): self.move(x0 + (x1-x0)*i/5, y0 + (y1-y0)*i/5)
-        self.release()
-    def click(self, x, y, b=1): self.move(x, y); self.press(b); self.release(b)
-    def key(self, name, *mods):
-        for m in mods: self.keyev(self.d, self.kc(self.d, KEYS[m]), 1, 0)
-        k = self.kc(self.d, KEYS[name]); self.keyev(self.d, k, 1, 0); self.keyev(self.d, k, 0, 0)
-        for m in reversed(mods): self.keyev(self.d, self.kc(self.d, KEYS[m]), 0, 0)
-        self.sync()
 
 def start(env, *args):
     p = subprocess.Popen([str(BIN), *map(str, args)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -225,12 +183,14 @@ with tempfile.TemporaryDirectory(prefix='screencraft-interactive-') as td:
         m.close()
         passed('MCP: initialize, tools/list, screen info, list/screenshot windows, crop, region, image content, errors')
 
-        e = env.copy(); e['XDG_SESSION_TYPE'] = 'wayland'
+        e = env.copy(); e['XDG_SESSION_TYPE'] = 'wayland'; e['DBUS_SESSION_BUS_ADDRESS'] = 'unix:path=/nonexistent'
+        # --set-crop on Wayland freezes the desktop via the portal, never by grabbing (X)wayland's root.
+        before = x.children()
         _, err = finish(subprocess.Popen([str(BIN), '--set-crop'], env=e, stdout=subprocess.PIPE, stderr=subprocess.PIPE), ok=False)
-        assert 'Wayland' in err
-        e['DBUS_SESSION_BUS_ADDRESS'] = 'unix:path=/nonexistent'
+        assert 'D-Bus' in err, err
+        assert x.children() == before
         m = Mcp(e); m.send('initialize', {'protocolVersion': '2025-06-18'})
         assert 'Wayland' in m.tool('list_windows', ok=False)['content'][0]['text']
         assert 'D-Bus' in m.tool('take_screenshot', ok=False)['content'][0]['text']; m.close()
-        passed('Wayland session: overlays and window tools refused, capture goes to the portal (never X11)')
+        passed('Wayland session: window tools refused, capture and --set-crop go to the portal (never X11)')
 print(f'Interactive + MCP: {PASS} groups PASS')
