@@ -1,11 +1,11 @@
-//! Xlib ABI for Linux x86_64; XImage prefix and XRandR 1.5 monitor ABI.
-use super::{Monitor, Rect, primary};
+//! X11 capture: one serialized Xlib connection per process, RAII for every X resource.
+use super::{Monitor, Rect, primary, xlib::*};
 use crate::{
     cursor::Cursor,
     pixel::{Converter, Format},
 };
 use std::{
-    ffi::{CString, c_char, c_int, c_uint, c_ulong, c_void},
+    ffi::{CString, c_int, c_ulong, c_void},
     io,
     ptr::NonNull,
     slice,
@@ -14,121 +14,25 @@ use std::{
         atomic::{AtomicI32, Ordering},
     },
 };
-#[repr(C)]
-struct XImage {
-    width: c_int,
-    height: c_int,
-    xoffset: c_int,
-    format: c_int,
-    data: *mut c_char,
-    byte_order: c_int,
-    bitmap_unit: c_int,
-    bitmap_bit_order: c_int,
-    bitmap_pad: c_int,
-    depth: c_int,
-    bytes_per_line: c_int,
-    bits_per_pixel: c_int,
-    red_mask: c_ulong,
-    green_mask: c_ulong,
-    blue_mask: c_ulong,
-}
-#[repr(C)]
-struct Visual {
-    ext_data: *mut c_void,
-    visualid: c_ulong,
-    class: c_int,
-    red_mask: c_ulong,
-    green_mask: c_ulong,
-    blue_mask: c_ulong,
-    bits_per_rgb: c_int,
-    map_entries: c_int,
-}
-#[repr(C)]
-struct MonitorInfo {
-    name: c_ulong,
-    primary: c_int,
-    automatic: c_int,
-    noutput: c_int,
-    x: c_int,
-    y: c_int,
-    width: c_int,
-    height: c_int,
-    mwidth: c_int,
-    mheight: c_int,
-    outputs: *mut c_ulong,
-}
-#[repr(C)]
-struct CursorImage {
-    x: i16,
-    y: i16,
-    width: u16,
-    height: u16,
-    xhot: u16,
-    yhot: u16,
-    cursor_serial: c_ulong,
-    pixels: *mut c_ulong,
-}
-#[repr(C)]
-struct XErrorEvent {
-    kind: c_int,
-    display: *mut c_void,
-    resourceid: c_ulong,
-    serial: c_ulong,
-    error_code: u8,
-    request_code: u8,
-    minor_code: u8,
-}
-type Handler = Option<unsafe extern "C" fn(*mut c_void, *mut XErrorEvent) -> c_int>;
-#[link(name = "libX11.so.6", kind = "dylib", modifiers = "+verbatim")]
-unsafe extern "C" {
-    fn XOpenDisplay(name: *const c_char) -> *mut c_void;
-    fn XCloseDisplay(d: *mut c_void) -> c_int;
-    fn XDefaultScreen(d: *mut c_void) -> c_int;
-    fn XRootWindow(d: *mut c_void, s: c_int) -> c_ulong;
-    fn XDisplayWidth(d: *mut c_void, s: c_int) -> c_int;
-    fn XDisplayHeight(d: *mut c_void, s: c_int) -> c_int;
-    fn XDefaultVisual(d: *mut c_void, s: c_int) -> *mut Visual;
-    fn XGetImage(
-        d: *mut c_void,
-        drawable: c_ulong,
-        x: c_int,
-        y: c_int,
-        w: c_uint,
-        h: c_uint,
-        planes: c_ulong,
-        format: c_int,
-    ) -> *mut XImage;
-    fn XDestroyImage(image: *mut XImage) -> c_int;
-    fn XFree(p: *mut c_void) -> c_int;
-    fn XSetErrorHandler(h: Handler) -> Handler;
-    fn XSync(d: *mut c_void, discard: c_int) -> c_int;
-}
-#[link(name = "libXrandr.so.2", kind = "dylib", modifiers = "+verbatim")]
-unsafe extern "C" {
-    fn XRRQueryVersion(d: *mut c_void, major: *mut c_int, minor: *mut c_int) -> c_int;
-    fn XRRGetMonitors(d: *mut c_void, w: c_ulong, active: c_int, n: *mut c_int)
-    -> *mut MonitorInfo;
-    fn XRRFreeMonitors(m: *mut MonitorInfo);
-}
-#[link(name = "libXfixes.so.3", kind = "dylib", modifiers = "+verbatim")]
-unsafe extern "C" {
-    fn XFixesQueryExtension(d: *mut c_void, event: *mut c_int, error: *mut c_int) -> c_int;
-    fn XFixesGetCursorImage(d: *mut c_void) -> *mut CursorImage;
-}
 static X_LOCK: Mutex<()> = Mutex::new(());
 static ERR: AtomicI32 = AtomicI32::new(0);
-unsafe extern "C" fn on_error(_: *mut c_void, e: *mut XErrorEvent) -> c_int {
+unsafe extern "C" fn on_error(_: Dpy, e: *mut XErrorEvent) -> c_int {
     if !e.is_null() {
         ERR.store(unsafe { (*e).error_code }.into(), Ordering::Relaxed)
     }
     0
 }
-struct Display {
+/// An open, local-only X11 connection. Holds the process-wide Xlib lock.
+pub struct Conn {
     p: NonNull<c_void>,
     old: Handler,
+    pub(crate) root: XID,
+    root_rect: Rect,
+    pub(crate) visual: *mut Visual,
+    pub(crate) depth: c_int,
     _guard: MutexGuard<'static, ()>,
 }
-impl Drop for Display {
+impl Drop for Conn {
     fn drop(&mut self) {
         unsafe {
             XCloseDisplay(self.p.as_ptr());
@@ -162,15 +66,70 @@ impl Drop for CursorGuard {
         }
     }
 }
-pub struct Frame {
+/// Raw pixels of a rectangle (global root coordinates) in the server's native format.
+pub struct Shot {
     image: Image,
-    _display: Display,
     rect: Rect,
     converter: Converter,
     stride: usize,
+    bpp: usize,
+    big_endian: bool,
+    masks: [u32; 3],
+}
+impl Shot {
+    pub fn rect(&self) -> Rect {
+        self.rect
+    }
+    pub(crate) fn ximage(&self) -> *mut XImage {
+        self.image.0.as_ptr()
+    }
+    /// Halve every color channel in place (dimmed overlay background).
+    pub(crate) fn dim(&mut self) {
+        let im = unsafe { self.image.0.as_ref() };
+        let data = unsafe {
+            slice::from_raw_parts_mut(
+                im.data.cast::<u8>(),
+                self.stride * self.rect.height as usize,
+            )
+        };
+        let [r, g, b] = self.masks;
+        let half = |p: u32| ((p & r) >> 1 & r) | ((p & g) >> 1 & g) | ((p & b) >> 1 & b);
+        let n = self.bpp;
+        let w = self.rect.width as usize;
+        for row in data.chunks_exact_mut(self.stride) {
+            for px in row[..w * n].chunks_exact_mut(n) {
+                let mut p = 0u32;
+                if self.big_endian {
+                    for &v in px.iter() {
+                        p = (p << 8) | u32::from(v)
+                    }
+                } else {
+                    for (i, &v) in px.iter().enumerate() {
+                        p |= u32::from(v) << (8 * i)
+                    }
+                }
+                let q = half(p);
+                for (i, v) in px.iter_mut().enumerate() {
+                    let s = if self.big_endian { n - 1 - i } else { i };
+                    *v = (q >> (8 * s)) as u8
+                }
+            }
+        }
+    }
+}
+/// A capture-ready rectangle: a sub-rectangle of a shot plus an optional cursor overlay.
+pub struct Frame {
+    shot: Shot,
+    rect: Rect,
     cursor: Option<Cursor>,
 }
 impl Frame {
+    pub fn new(shot: Shot, rect: Rect, cursor: Option<Cursor>) -> io::Result<Self> {
+        if super::clip(rect, shot.rect) != Some(rect) {
+            return Err(io::Error::other("frame outside captured image"));
+        }
+        Ok(Self { shot, rect, cursor })
+    }
     pub fn rect(&self) -> Rect {
         self.rect
     }
@@ -178,156 +137,210 @@ impl Frame {
         if y >= self.rect.height || dst.len() != self.rect.width as usize * 3 {
             return Err(io::Error::other("invalid row"));
         }
-        let image = unsafe { self.image.0.as_ref() };
+        let s = &self.shot;
+        let image = unsafe { s.image.0.as_ref() };
+        let sy = (self.rect.y - s.rect.y) as usize + y as usize;
+        let sx = (self.rect.x - s.rect.x) as usize * s.bpp;
         let src = unsafe {
             slice::from_raw_parts(
-                image.data.cast::<u8>().add(y as usize * self.stride),
-                self.stride,
+                image.data.cast::<u8>().add(sy * s.stride + sx),
+                s.stride - sx,
             )
         };
-        self.converter.row(src, dst)?;
+        s.converter.row(src, dst)?;
         if let Some(c) = &self.cursor {
             c.overlay_row(dst, self.rect.x, self.rect.y + y as i32)
         }
         Ok(())
     }
 }
-fn check(d: *mut c_void) -> io::Result<()> {
-    unsafe { XSync(d, 0) };
-    let e = ERR.swap(0, Ordering::Relaxed);
-    if e != 0 {
-        Err(io::Error::other(format!("X11 protocol error {e}")))
-    } else {
-        Ok(())
-    }
-}
-/// Single-threaded Xlib use. The CLI has exactly one capture per process.
-pub fn capture(with_cursor: bool) -> io::Result<Frame> {
-    let display_name =
-        std::env::var("DISPLAY").map_err(|_| io::Error::other("DISPLAY is not set"))?;
-    if !super::local_display(&display_name) {
-        return Err(io::Error::other(
-            "remote or invalid X11 DISPLAY is not supported",
-        ));
-    }
-    // Explicit unix transport; never fall back to TCP for a local display.
-    let display_name = if let Some(rest) = display_name.strip_prefix(":") {
-        format!("unix/:{rest}")
-    } else if let Some(rest) = display_name.strip_prefix("unix:") {
-        format!("unix/:{rest}")
-    } else {
-        display_name
-    };
-    let display_name = CString::new(display_name).map_err(io::Error::other)?;
-    let guard = X_LOCK
-        .lock()
-        .map_err(|_| io::Error::other("X11 lock poisoned"))?;
-    unsafe {
-        let p = NonNull::new(XOpenDisplay(display_name.as_ptr()))
-            .ok_or_else(|| io::Error::other("cannot open X11 DISPLAY"))?;
-        let d = p.as_ptr();
-        let old = XSetErrorHandler(Some(on_error));
-        ERR.store(0, Ordering::Relaxed);
-        let display = Display {
-            p,
-            old,
-            _guard: guard,
-        };
-        let screen = XDefaultScreen(d);
-        let root = XRootWindow(d, screen);
-        let rw = XDisplayWidth(d, screen);
-        let rh = XDisplayHeight(d, screen);
-        let vis = XDefaultVisual(d, screen);
-        if vis.is_null() || (*vis).class != 4 {
-            return Err(io::Error::other("X11 root visual is not TrueColor"));
-        }
-        let (mut major, mut minor) = (0, 0);
-        if XRRQueryVersion(d, &mut major, &mut minor) == 0 || (major, minor) < (1, 5) {
+impl Conn {
+    /// Opens the local X display from $DISPLAY. Never connects over TCP.
+    pub fn open() -> io::Result<Self> {
+        let display_name =
+            std::env::var("DISPLAY").map_err(|_| io::Error::other("DISPLAY is not set"))?;
+        if !super::local_display(&display_name) {
             return Err(io::Error::other(
-                "RandR 1.5 required for reliable monitor identification",
+                "remote or invalid X11 DISPLAY is not supported",
             ));
         }
-        check(d)?;
-        let mut n = 0;
-        let list = Monitors(XRRGetMonitors(d, root, 1, &mut n));
-        check(d)?;
-        if list.0.is_null() || n <= 0 || n > 4096 {
-            return Err(io::Error::other("no valid active XRandR monitors"));
-        }
-        let mons = slice::from_raw_parts(list.0, n as usize)
-            .iter()
-            .map(|m| Monitor {
-                rect: Rect {
-                    x: m.x,
-                    y: m.y,
-                    width: m.width.max(0) as u32,
-                    height: m.height.max(0) as u32,
+        // Explicit unix transport; never fall back to TCP for a local display.
+        let display_name = if let Some(rest) = display_name.strip_prefix(":") {
+            format!("unix/:{rest}")
+        } else if let Some(rest) = display_name.strip_prefix("unix:") {
+            format!("unix/:{rest}")
+        } else {
+            display_name
+        };
+        let display_name = CString::new(display_name).map_err(io::Error::other)?;
+        let guard = X_LOCK
+            .lock()
+            .map_err(|_| io::Error::other("X11 lock poisoned"))?;
+        unsafe {
+            let p = NonNull::new(XOpenDisplay(display_name.as_ptr()))
+                .ok_or_else(|| io::Error::other("cannot open X11 DISPLAY"))?;
+            let d = p.as_ptr();
+            let old = XSetErrorHandler(Some(on_error));
+            ERR.store(0, Ordering::Relaxed);
+            let screen = XDefaultScreen(d);
+            let conn = Conn {
+                p,
+                old,
+                root: XRootWindow(d, screen),
+                root_rect: Rect {
+                    x: 0,
+                    y: 0,
+                    width: XDisplayWidth(d, screen).max(0) as u32,
+                    height: XDisplayHeight(d, screen).max(0) as u32,
                 },
-                primary: m.primary != 0,
-            })
-            .collect::<Vec<_>>();
-        let rect = primary(&mons)?;
-        if rect.x < 0
-            || rect.y < 0
-            || rect.width == 0
-            || rect.height == 0
-            || i64::from(rect.x) + i64::from(rect.width) > i64::from(rw)
-            || i64::from(rect.y) + i64::from(rect.height) > i64::from(rh)
-        {
+                visual: XDefaultVisual(d, screen),
+                depth: XDefaultDepth(d, screen),
+                _guard: guard,
+            };
+            if conn.visual.is_null() || (*conn.visual).class != 4 {
+                return Err(io::Error::other("X11 root visual is not TrueColor"));
+            }
+            Ok(conn)
+        }
+    }
+    pub(crate) fn dpy(&self) -> Dpy {
+        self.p.as_ptr()
+    }
+    /// Flushes requests and reports the first asynchronous X error, if any.
+    pub(crate) fn check(&self) -> io::Result<()> {
+        unsafe { XSync(self.dpy(), 0) };
+        let e = ERR.swap(0, Ordering::Relaxed);
+        if e != 0 {
+            Err(io::Error::other(format!("X11 protocol error {e}")))
+        } else {
+            Ok(())
+        }
+    }
+    /// Whole X screen (all monitors) in root coordinates.
+    pub fn root_rect(&self) -> Rect {
+        self.root_rect
+    }
+    pub fn monitors(&self) -> io::Result<Vec<Monitor>> {
+        let d = self.dpy();
+        unsafe {
+            let (mut major, mut minor) = (0, 0);
+            if XRRQueryVersion(d, &mut major, &mut minor) == 0 || (major, minor) < (1, 5) {
+                return Err(io::Error::other(
+                    "RandR 1.5 required for reliable monitor identification",
+                ));
+            }
+            self.check()?;
+            let mut n = 0;
+            let list = Monitors(XRRGetMonitors(d, self.root, 1, &mut n));
+            self.check()?;
+            if list.0.is_null() || n <= 0 || n > 4096 {
+                return Err(io::Error::other("no valid active XRandR monitors"));
+            }
+            Ok(slice::from_raw_parts(list.0, n as usize)
+                .iter()
+                .map(|m| Monitor {
+                    rect: Rect {
+                        x: m.x,
+                        y: m.y,
+                        width: m.width.max(0) as u32,
+                        height: m.height.max(0) as u32,
+                    },
+                    primary: m.primary != 0,
+                })
+                .collect())
+        }
+    }
+    /// Primary monitor rectangle, validated against the root framebuffer.
+    pub fn primary(&self) -> io::Result<Rect> {
+        let rect = primary(&self.monitors()?)?;
+        if rect.width == 0 || super::clip(rect, self.root_rect) != Some(rect) {
             return Err(io::Error::other(
                 "primary monitor outside X11 root framebuffer",
             ));
         }
-        let img = Image(
-            NonNull::new(XGetImage(
-                d,
-                root,
-                rect.x,
-                rect.y,
-                rect.width,
-                rect.height,
-                c_ulong::MAX,
-                2,
-            ))
-            .ok_or_else(|| io::Error::other("XGetImage failed"))?,
-        );
-        check(d)?;
-        let im = img.0.as_ref();
-        if im.data.is_null()
-            || im.width != rect.width as i32
-            || im.height != rect.height as i32
-            || im.xoffset != 0
-            || im.format != 2
-            || !matches!(im.byte_order, 0 | 1)
-            || im.bytes_per_line <= 0
-        {
-            return Err(io::Error::other("invalid XImage"));
+        Ok(rect)
+    }
+    /// Reads `rect` from `drawable`, whose (0,0) lies at global (0,0) (root or a root-sized pixmap).
+    pub(crate) fn grab_from(&self, drawable: XID, rect: Rect) -> io::Result<Shot> {
+        if rect.width == 0 || super::clip(rect, self.root_rect) != Some(rect) {
+            return Err(io::Error::other("capture area outside X11 screen"));
         }
-        let stride = im.bytes_per_line as usize;
-        let converter = Converter::new(Format {
-            bits: u8::try_from(im.bits_per_pixel)
-                .map_err(|_| io::Error::other("invalid pixel depth"))?,
-            big_endian: im.byte_order == 1,
-            masks: [
-                im.red_mask as u32,
-                im.green_mask as u32,
-                im.blue_mask as u32,
-            ],
-        })?;
-        if stride < rect.width as usize * (im.bits_per_pixel as usize / 8)
-            || stride
-                .checked_mul(rect.height as usize)
-                .is_none_or(|v| v > isize::MAX as usize)
-        {
-            return Err(io::Error::other("invalid XImage stride"));
+        let d = self.dpy();
+        unsafe {
+            let img = Image(
+                NonNull::new(XGetImage(
+                    d,
+                    drawable,
+                    rect.x,
+                    rect.y,
+                    rect.width,
+                    rect.height,
+                    c_ulong::MAX,
+                    Z_PIXMAP,
+                ))
+                .ok_or_else(|| io::Error::other("XGetImage failed"))?,
+            );
+            self.check()?;
+            let im = img.0.as_ref();
+            if im.data.is_null()
+                || im.width != rect.width as i32
+                || im.height != rect.height as i32
+                || im.xoffset != 0
+                || im.format != Z_PIXMAP
+                || !matches!(im.byte_order, 0 | 1)
+                || im.bytes_per_line <= 0
+            {
+                return Err(io::Error::other("invalid XImage"));
+            }
+            let stride = im.bytes_per_line as usize;
+            // Pixmaps carry no visual: XGetImage leaves the masks zero, use the screen's.
+            let masks = if im.red_mask | im.green_mask | im.blue_mask == 0 {
+                let v = &*self.visual;
+                [v.red_mask as u32, v.green_mask as u32, v.blue_mask as u32]
+            } else {
+                [
+                    im.red_mask as u32,
+                    im.green_mask as u32,
+                    im.blue_mask as u32,
+                ]
+            };
+            let converter = Converter::new(Format {
+                bits: u8::try_from(im.bits_per_pixel)
+                    .map_err(|_| io::Error::other("invalid pixel depth"))?,
+                big_endian: im.byte_order == 1,
+                masks,
+            })?;
+            let bpp = im.bits_per_pixel as usize / 8;
+            if stride < rect.width as usize * bpp
+                || stride
+                    .checked_mul(rect.height as usize)
+                    .is_none_or(|v| v > isize::MAX as usize)
+            {
+                return Err(io::Error::other("invalid XImage stride"));
+            }
+            Ok(Shot {
+                big_endian: im.byte_order == 1,
+                image: img,
+                rect,
+                converter,
+                stride,
+                bpp,
+                masks,
+            })
         }
-        let cursor = if with_cursor {
+    }
+    pub fn grab(&self, rect: Rect) -> io::Result<Shot> {
+        self.grab_from(self.root, rect)
+    }
+    pub fn cursor(&self) -> io::Result<Cursor> {
+        let d = self.dpy();
+        unsafe {
             let (mut event, mut error) = (0, 0);
             if XFixesQueryExtension(d, &mut event, &mut error) == 0 {
                 return Err(io::Error::other("XFixes cursor capture unavailable"));
             }
             let c = CursorGuard(XFixesGetCursorImage(d));
-            check(d)?;
+            self.check()?;
             if c.0.is_null() {
                 return Err(io::Error::other("XFixes cursor capture failed"));
             }
@@ -336,7 +349,7 @@ pub fn capture(with_cursor: bool) -> io::Result<Frame> {
             if count == 0 || count > 16_777_216 || c.pixels.is_null() {
                 return Err(io::Error::other("invalid XFixes cursor"));
             }
-            Some(Cursor {
+            Ok(Cursor {
                 x: i32::from(c.x),
                 y: i32::from(c.y),
                 hot_x: c.xhot,
@@ -348,16 +361,29 @@ pub fn capture(with_cursor: bool) -> io::Result<Frame> {
                     .map(|v| *v as u32)
                     .collect(),
             })
+        }
+    }
+    /// Grabs `rect` (already validated) and the cursor if requested.
+    pub fn frame(&self, rect: Rect, with_cursor: bool) -> io::Result<Frame> {
+        let shot = self.grab(rect)?;
+        let cursor = if with_cursor {
+            Some(self.cursor()?)
         } else {
             None
         };
-        Ok(Frame {
-            image: img,
-            _display: display,
-            rect,
-            converter,
-            stride,
-            cursor,
-        })
+        Frame::new(shot, rect, cursor)
     }
+}
+/// Primary monitor capture (the original one-shot behaviour).
+pub fn capture(with_cursor: bool) -> io::Result<Frame> {
+    let c = Conn::open()?;
+    let rect = c.primary()?;
+    c.frame(rect, with_cursor)
+}
+/// Capture of an arbitrary area in root coordinates, clipped to the X screen.
+pub fn capture_rect(rect: Rect, with_cursor: bool) -> io::Result<Frame> {
+    let c = Conn::open()?;
+    let r = super::clip(rect, c.root_rect())
+        .ok_or_else(|| io::Error::other("crop area lies outside the current X screen"))?;
+    c.frame(r, with_cursor)
 }

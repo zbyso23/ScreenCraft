@@ -1,4 +1,25 @@
-# ScreenCraft 0.1 — REPORT
+# ScreenCraft — REPORT
+
+## 0.2 (výřez, výběr okna, MCP)
+
+Prostředí: Debian x86_64, Xvfb, rustc/cargo 1.97 stable, offline build, nula Cargo dependencies. Binárky max GLIBC_2.34.
+
+| Kontrola | Výsledek |
+|---|---|
+| cargo fmt --check, clippy --all-targets -D warnings | PASS |
+| cargo test (debug i release) | PASS: 21 lib, 2 MCP, 4 storage |
+| tests/integration.py | PASS: 16 skupin (beze změny chování 0.1) |
+| tests/interactive_test.py | PASS: 8 skupin (XTest myš/klávesnice nad skutečnými X okny, MCP stdio relace) |
+| tests/install_test.py | PASS: obě binárky, izolovaný HOME |
+| Latence běžného snímku 1920×1080 (medián 9 běhů) | 0.1: 33.9 ms, 0.2: 25.9 ms (bez regrese, v rámci šumu) |
+
+Ověřeno v Xvfb: nový výřez tažením, posun, změna velikosti rohem, šipky / Shift / Ctrl, Enter i dvojklik potvrdí, Esc i pravé tlačítko zruší beze změny konfigurace, overlay po sobě nenechá okno; uložený výřez použit implicitně, `--full`, jednorázový `--crop` s ořezem; `--window` zachytí nejvyšší okno pod kurzorem; `--set-dir` vytvoří složku. MCP: initialize/tools/list, seznam oken v pořadí stacking, snímek zakrytého okna po aktivaci, `return_image` (base64 PNG), chybové stavy, odmítnutí Waylandu.
+
+NOT RUN (0.2): skutečný GNOME Xorg (mutter jako WM a compositor, CSD okna, `_NET_ACTIVE_WINDOW`, HiDPI). Testy v Xvfb běží bez window manageru, takže se ověřila větev XQueryTree/XMapRaised a EWMH větev zůstává neověřená.
+
+---
+
+# 0.1
 
 ## Výsledek
 
