@@ -52,7 +52,8 @@ with tempfile.TemporaryDirectory(prefix='screencraft-wayland-') as td:
     address = daemon.stdout.readline().strip(); assert address.startswith('unix:'), address
     env = {k: v for k, v in os.environ.items() if k not in ('DISPLAY', 'SCREENCRAFT_BENCH')}
     env.update(DBUS_SESSION_BUS_ADDRESS=address, XDG_SESSION_TYPE='wayland', WAYLAND_DISPLAY='wayland-0',
-               HOME=str(home), XDG_CONFIG_HOME=str(cfg), MOCK_DIR=str(mock))
+               HOME=str(home), XDG_CONFIG_HOME=str(cfg), MOCK_DIR=str(mock), XDG_RUNTIME_DIR=str(d / 'run'),
+               TMPDIR=str(d / 'tmp'), XDG_CACHE_HOME=str(d / 'cache'))
     ctl = lambda **kw: (mock / 'control.json').write_text(json.dumps(kw))
     ctl()
     m = subprocess.Popen([sys.executable, str(HERE / 'portal_mock.py')], env=env, stdout=subprocess.PIPE, text=True)
@@ -94,9 +95,20 @@ with tempfile.TemporaryDirectory(prefix='screencraft-wayland-') as td:
         passed('saved crop and --crop in layout coordinates (scaled, clipped), --full')
 
         _, err = run('--silent', '--dir', out, '--cursor'); assert 'cursor is not available' in err
-        for a in ('--set-crop', '--window'):
-            _, err = run(a, ok=False); assert 'not available on Wayland' in err, err
-        passed('--cursor warns; --set-crop/--window refused on Wayland')
+        _, err = run('--set-crop', ok=False); assert 'not available on Wayland' in err, err
+        passed('--cursor warns; --set-crop refused on Wayland')
+
+        # --window: the compositor's interactive picker; the image comes back as is, no Mutter needed.
+        calls(); path, _ = run('--window', '--silent', '--dir', out)
+        im = png(path); assert im[:2] == (300, 200) and px(im, 150, 100) == (90, 60, 200), (im[:2], px(im, 150, 100))
+        c = calls(); assert [x['call'] for x in c] == ['Register', 'Screenshot'] and c[1]['interactive'] is True, c
+        assert not Path(c[1]['file']).exists()
+        ctl(layout='hidpi', response=1); _, err = run('--window', '--silent', '--dir', out, ok=False); assert 'cancelled' in err
+        # A portal file outside temporary locations (desktop keeps its own copy) is left alone.
+        pics = home / 'Pictures' / 'Screenshots'; ctl(layout='hidpi', dir=str(pics)); calls()
+        run('--window', '--silent', '--dir', out); kept = calls()[1]['file']; assert Path(kept).exists() and Path(kept).parent == pics
+        ctl(layout='hidpi')
+        passed('--window on Wayland: interactive portal picker, cancel, portal file kept outside temp dirs')
 
         ctl(layout='hidpi', response=1); before = set(out.iterdir())
         _, err = run('--silent', '--dir', out, ok=False); assert 'denied' in err and set(out.iterdir()) == before

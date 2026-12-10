@@ -271,6 +271,9 @@ pub fn portal_screenshot(bus: &Bus, interactive: bool) -> io::Result<PathBuf> {
     )?;
     match resp.first().and_then(Val::int) {
         Some(0) => {}
+        Some(1) if interactive => {
+            return Err(io::Error::other("screenshot cancelled"));
+        }
         Some(1) => {
             return Err(io::Error::other(
                 "screenshot denied or cancelled (portal permission); allow ScreenCraft in Settings → Apps",
@@ -322,19 +325,57 @@ pub struct Shot {
     pub layout: Rect,
     pub source: &'static str,
 }
+/// Reads the portal's file and removes it when it sits in a temporary location
+/// (runtime dir, /tmp, cache). A file elsewhere (e.g. a desktop that also keeps its
+/// own copy in ~/Pictures) is the user's and is left alone.
+fn take_file(file: &std::path::Path) -> io::Result<Vec<u8>> {
+    let bytes = fs::read(file);
+    let temp_roots: Vec<PathBuf> = [
+        std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from),
+        std::env::var_os("XDG_CACHE_HOME")
+            .map(PathBuf::from)
+            .or_else(|| crate::config::home().ok().map(|h| h.join(".cache"))),
+        Some(std::env::temp_dir()),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|p| p.is_absolute())
+    .collect();
+    if bytes.is_ok() && temp_roots.iter().any(|r| file.starts_with(r)) {
+        if let Err(e) = fs::remove_file(file) {
+            eprintln!(
+                "screencraft: warning: cannot remove portal file {}: {e}",
+                file.display()
+            );
+        }
+    }
+    bytes
+}
+/// Interactive portal screenshot: the compositor's own UI lets the user pick a window,
+/// an area or a screen (GNOME, KDE, wlroots portals). The returned image is saved as is.
+pub fn capture_interactive() -> io::Result<Shot> {
+    let bus = Bus::session()?;
+    register_app(&bus);
+    let file = portal_screenshot(&bus, true)?;
+    let img = png::decode(&take_file(&file)?)?;
+    let rect = Rect {
+        x: 0,
+        y: 0,
+        width: img.width,
+        height: img.height,
+    };
+    Ok(Shot {
+        frame: Frame { img, rect },
+        layout: rect,
+        source: "portal_interactive",
+    })
+}
 pub fn capture(area: Area) -> io::Result<Shot> {
     let bus = Bus::session()?;
     register_app(&bus);
     let layout = display_layout(&bus);
     let file = portal_screenshot(&bus, false)?;
-    let bytes = fs::read(&file);
-    // The portal wrote this file only for us; ScreenCraft stores its own copy.
-    if let Err(e) = fs::remove_file(&file) {
-        eprintln!(
-            "screencraft: warning: cannot remove portal file {}: {e}",
-            file.display()
-        );
-    }
+    let bytes = take_file(&file);
     let img = png::decode(&bytes?)?;
     let (stage, monitors) = match &layout {
         Ok(l) => (
