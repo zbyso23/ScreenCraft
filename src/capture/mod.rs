@@ -1,4 +1,5 @@
 pub mod ui;
+pub mod wayland;
 pub mod windows;
 pub mod x11;
 pub(crate) mod xlib;
@@ -9,6 +10,12 @@ pub struct Rect {
     pub y: i32,
     pub width: u32,
     pub height: u32,
+}
+/// A captured area, read row by row as RGB8 (both backends).
+pub trait Image {
+    /// Area in the backend's pixel space (also the output size).
+    fn rect(&self) -> Rect;
+    fn row(&self, y: u32, dst: &mut [u8]) -> io::Result<()>;
 }
 impl Rect {
     pub fn contains(&self, x: i32, y: i32) -> bool {
@@ -67,7 +74,7 @@ pub fn clip(r: Rect, bounds: Rect) -> Option<Rect> {
         height: (y1 - y0) as u32,
     })
 }
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Monitor {
     pub rect: Rect,
     pub primary: bool,

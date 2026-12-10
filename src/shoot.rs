@@ -1,5 +1,5 @@
 //! Shared "frame → PNG file" path used by the CLI and the MCP server.
-use crate::{capture::x11::Frame, png, storage};
+use crate::{capture::Image, png, storage};
 use std::{
     io::{self, Write},
     path::{Path, PathBuf},
@@ -32,7 +32,12 @@ impl<W: Write> Write for TimedWriter<'_, W> {
     }
 }
 /// Encodes the frame as PNG into `dir` (created when missing) under a no-clobber name.
-pub fn save(frame: &Frame, dir: &Path, ts: &str, bench: bool) -> io::Result<(PathBuf, Timings)> {
+pub fn save(
+    frame: &impl Image,
+    dir: &Path,
+    ts: &str,
+    bench: bool,
+) -> io::Result<(PathBuf, Timings)> {
     let mut t = Timings::default();
     let start = Instant::now();
     let path = storage::save(dir, ts, |w| {

@@ -1,4 +1,4 @@
-# ScreenCraft 0.2 — native Linux Print Screen
+# ScreenCraft 0.3 — native Linux Print Screen
 
 **Print Screen → PNG → FM cinknutí → exit.** Žádný daemon, účet, telemetrie, síťové API, asset ani externí Cargo crate. Okno na obrazovce se ukáže jen při interaktivním výběru výřezu (`--set-crop`) nebo okna (`--window`).
 
@@ -10,7 +10,7 @@ Dvě binárky nad jednou knihovnou:
 ## Stav a důležitá omezení
 
 - Funkční X11 backend (Xorg, XRandR ≥ 1.5, TrueColor). Testováno skutečným Xvfb; skutečné Ubuntu 24.04, fyzické monitory a reproduktory musí projít smoke testem na cílovém počítači.
-- Wayland **není implementován**. I při existenci DISPLAY je Wayland rozpoznán a příkaz skončí s chybou. Nepoužíváme XWayland jako falešný fallback.
+- Wayland (0.3): snímek přes xdg-desktop-portal (Screenshot) a geometrii monitorů z GNOME Mutter. Funguje primární monitor, uložený výřez, `--crop`/`--full` a MCP `take_screenshot`/`get_screen_info`. Zatím **ne**: `--set-crop`, `--window`, kurzor a MCP nástroje pro okna, viz [Wayland](#3c-wayland). XWayland se nikdy nepoužívá jako falešný zdroj obrazu. Ověřeno proti mocku portálu, na skutečném GNOME zatím ne.
 - Binárky `bin/screencraft` a `bin/screencraft-mcp` jsou Linux x86_64 ELF (0.2 sestaveno Rust 1.97 stable, stripped, LTO). Nejvyšší přímo požadovaný symbol GLIBC_2.34, Ubuntu 24.04 používá novější glibc; skutečný běh na Ubuntu v tomto prostředí neověřen.
 - Pro standardní X11 desktop zachytí skutečné pixely framebufferu v obdélníku primárního monitoru. Hardwarové transformace, zrcadlení, fractional scaling a výstupy s nestandardním mapováním fyzických pixelů vyžadují zvláštní ověření. V konfiguraci s více monitory bez jednoznačně deklarovaného primárního monitoru skončí s chybou, neukládá celý desktop.
 
@@ -27,7 +27,7 @@ Naklonuj repozitář (nebo rozbal ZIP) a přejdi do jeho adresáře:
 
 Instalátor nainstaluje obě binárky do `~/.local/bin`: přednostně z lokálního release buildu, jinak přibalené; pokud ani jedna neexistuje, pokusí se o build. Nemění zkratky. Pokud archivátor nezachoval spustitelné bity, použij `sh install.sh` nebo `chmod +x *.sh`.
 
-Potřebné runtime knihovny (obě binárky): `libX11.so.6`, `libXrandr.so.2`, `libXfixes.so.3`, `libz.so.1`, glibc, libgcc_s, libm a jejich systémové závislosti. Volitelně `libasound.so.2` pro zvuk. Na Ubuntu balíčky typicky `libx11-6 libxrandr2 libxfixes3 zlib1g libasound2t64`. Pokud chybí, instaluj pomocí správce balíčků dle své konfigurace. Instalátor sám nic nestahuje.
+Potřebné runtime knihovny (obě binárky): `libX11.so.6`, `libXrandr.so.2`, `libXfixes.so.3`, `libdbus-1.so.3`, `libz.so.1`, glibc, libgcc_s, libm a jejich systémové závislosti. Volitelně `libasound.so.2` pro zvuk. Na Ubuntu balíčky typicky `libx11-6 libxrandr2 libxfixes3 libdbus-1-3 zlib1g libasound2t64` (na desktopu Ubuntu bývají všechny předinstalované, i na čistém Waylandu). Pokud chybí, instaluj pomocí správce balíčků dle své konfigurace. Instalátor sám nic nestahuje.
 
 ## 2. GNOME — přiřazení Print Screen
 
@@ -37,7 +37,7 @@ Nejprve ověř typ relace:
 echo "$XDG_SESSION_TYPE"
 ```
 
-Musí jít o `x11`. Pokud používáš Wayland, odhlaš se, na přihlašovací obrazovce GNOME/GDM vyber dostupnou relaci „Ubuntu on Xorg“ (je-li nainstalovaná) a přihlas se. Toto je dočasné omezení ScreenCraftu, nikoli doporučení měnit zabezpečení systému.
+Funguje `x11` (všechny funkce) i `wayland` (základní snímek a výřez, viz [Wayland](#3c-wayland)). Ubuntu 26.04 / GNOME 50 už Xorg relaci pro GNOME nemá.
 
 1. Nastavení → Klávesnice → Zobrazit a přizpůsobit zkratky (View and Customize Shortcuts).
 2. V kategorii Snímky obrazovky (Screenshots) odstraň kolizi výchozího Print Screen, případně zvol jinou zkratku.
@@ -132,6 +132,16 @@ Server potřebuje `DISPLAY` grafické relace X11. Klient spuštěný z desktopu 
 
 Při úspěchu stdout obsahuje cestu uloženého PNG. Chyba jde na stderr a vrací 1. Selhání audia po úspěšném zápisu je varování a návratový kód zůstává 0. Zvuk je originální 120ms dvoutónová FM syntéza v duchu OPL-3 (nikoli emulace čipu). Používá ALSA `default` PCM; na desktopu může být směrován přes PipeWire/PulseAudio. Není zaručen zvuk na každé konfiguraci; `--silent` backend vůbec neotevírá.
 
+## 3c. Wayland
+
+Na Waylandu ScreenCraft nesnímá sám. Požádá **xdg-desktop-portal** o snímek celé plochy (neinteraktivně), z GNOME Mutteru (`org.gnome.Mutter.DisplayConfig`) zjistí rozložení monitorů a škálování, vrácené PNG dekóduje, vyřízne požadovanou oblast v plném rozlišení a soubor portálu smaže.
+
+- **První spuštění:** GNOME se zeptá, jestli smí ScreenCraft pořizovat snímky obrazovky. Po povolení se už neptá. Volbu najdeš v Nastavení → Aplikace → ScreenCraft (díky `.desktop` souboru, který nainstaluje `install.sh`, s app id `io.github.zbyso23.ScreenCraft`). Doporučení: první snímek pořiď z terminálu (`~/.local/bin/screencraft`), ne z klávesové zkratky. Na dialog je 120 s. Zamítnutí znamená návratový kód 1 a nic se neuloží.
+- **Souřadnice** výřezu (`crop=`, `--crop`, MCP `region`/`set_crop`) jsou na Waylandu v *layout* souřadnicích GNOME, tedy v logických pixelech po škálování, stejně jako ukazuje Nastavení → Displeje. PNG má přesto plné fyzické rozlišení: výřez 1280×720 na monitoru se škálováním 200 % dá PNG 2560×1440. MCP `get_screen_info` vrací monitory v těchto souřadnicích (`"backend": "wayland-portal"`).
+- **Primární monitor** se bere z Mutteru. Na jiných prostředích než GNOME Mutter chybí, takže bez výřezu ScreenCraft skončí s chybou (fail closed). S výřezem funguje a souřadnice jsou pak pixely celého snímku.
+- **Zatím nejde:** `--set-crop`, `--window`, kurzor ve snímku (portál ho nedává; `--cursor` vypíše varování) a MCP `list_windows`/`screenshot_window`, protože Wayland aplikacím seznam oken nedá. Plán je v ROADMAP.
+- Latence je vyšší než na X11, protože portál ukládá a ScreenCraft dekóduje PNG celé plochy.
+
 ## 4. Build a testy
 
 ```sh
@@ -140,10 +150,11 @@ RUST_TOOLCHAIN_DIR=/path/to/rust-toolchain ./build.sh
 # s PATH nastaveným na příslušný toolchain:
 ./tests/run.sh
 python3 tests/interactive_test.py target/release   # overlay přes XTest + MCP relace
+python3 tests/wayland_test.py target/release       # Wayland: mock portálu + Mutteru na privátní D-Bus
 python3 tests/benchmark.py target/release/screencraft BENCHMARK_RAW.json
 ```
 
-Pro build je potřeba systémový linker (např. gcc/binutils) a uvedené dynamické knihovny. Pro testy Python 3 (pouze stdlib), Xvfb, libXtst (XTest pro simulaci myši/klávesnice), GNU time a ALSA runtime. Nejde o aplikační Cargo dependencies. Testy vytvářejí izolovaný X server, nikdy nezachycují skutečnou plochu. Xvfb lokální socket, TCP vypnutý. Benchmark je syntetický; viz BENCHMARK.md a REPORT.md.
+Pro build je potřeba systémový linker (např. gcc/binutils) a uvedené dynamické knihovny. Pro testy Python 3 (pouze stdlib), Xvfb, dbus-daemon, libXtst (XTest pro simulaci myši/klávesnice), GNU time a ALSA runtime. Nejde o aplikační Cargo dependencies. Testy vytvářejí izolovaný X server, nikdy nezachycují skutečnou plochu. Xvfb lokální socket, TCP vypnutý. Benchmark je syntetický; viz BENCHMARK.md a REPORT.md.
 
 ## 5. Odinstalace
 
@@ -151,4 +162,4 @@ Pro build je potřeba systémový linker (např. gcc/binutils) a uvedené dynami
 ./uninstall.sh
 ```
 
-Odstraní obě binárky. Zůstává konfigurace i screenshoty. Klávesovou zkratku a registraci v MCP klientovi odstraň ručně.
+Odstraní obě binárky a `.desktop` soubor. Zůstává konfigurace, screenshoty i povolení v portálu. Klávesovou zkratku a registraci v MCP klientovi odstraň ručně.

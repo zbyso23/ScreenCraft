@@ -198,7 +198,7 @@ with tempfile.TemporaryDirectory(prefix='screencraft-interactive-') as td:
                          'set_crop', 'clear_crop', 'set_directory'}, names
         assert m.send('nope')['error']['code'] == -32601
         info = m.tool('get_screen_info')['structuredContent']
-        assert info['screen'] == {'width': 1600, 'height': 900} and info['crop'] is None
+        assert info['backend'] == 'x11' and info['screen'] == {'x': 0, 'y': 0, 'width': 1600, 'height': 900} and info['crop'] is None
         wins = m.tool('list_windows')['structuredContent']['windows']
         assert [w['title'] for w in wins] == ['Browser', 'Terminal', 'Editor'], wins
         assert wins[1]['id'] == term and (wins[1]['x'], wins[1]['width']) == (420, 560)
@@ -228,7 +228,9 @@ with tempfile.TemporaryDirectory(prefix='screencraft-interactive-') as td:
         e = env.copy(); e['XDG_SESSION_TYPE'] = 'wayland'
         _, err = finish(subprocess.Popen([str(BIN), '--set-crop'], env=e, stdout=subprocess.PIPE, stderr=subprocess.PIPE), ok=False)
         assert 'Wayland' in err
+        e['DBUS_SESSION_BUS_ADDRESS'] = 'unix:path=/nonexistent'
         m = Mcp(e); m.send('initialize', {'protocolVersion': '2025-06-18'})
-        assert 'Wayland' in m.tool('take_screenshot', ok=False)['content'][0]['text']; m.close()
-        passed('Wayland refused by overlays and MCP tools')
+        assert 'Wayland' in m.tool('list_windows', ok=False)['content'][0]['text']
+        assert 'D-Bus' in m.tool('take_screenshot', ok=False)['content'][0]['text']; m.close()
+        passed('Wayland session: overlays and window tools refused, capture goes to the portal (never X11)')
 print(f'Interactive + MCP: {PASS} groups PASS')
