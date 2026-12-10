@@ -33,7 +33,7 @@
 - [x] CLI a MCP `take_screenshot`/`get_screen_info` na Waylandu; testy proti mocku portálu.
 - [ ] Ověřit na skutečném GNOME 46 (Ubuntu 24.04 Wayland) a GNOME 50 (Ubuntu 26.04): dialog povolení při spuštění ze zkratky, název/ikona v dialogu, umístění souboru portálu, fractional scaling, rotace.
 
-## 0.4 — Wayland, fáze 2 (návrh)
+## Wayland, fáze 2 (původní návrh, část dodána v 0.3.2)
 
 - [x] `--set-crop` na Waylandu: overlay jako fullscreen okno v Xwaylandu nad zmrazeným obrazem z portálu (0.3.2; na skutečném GNOME neověřeno).
 - [x] `--window` na Waylandu: interaktivní portál (nativní UI kompozitoru), hotovo v 0.3.1.
@@ -41,6 +41,14 @@
   - izolovaná relace (headless kompozitor typu cage/weston nebo Xvfb): MCP spustí cílovou aplikaci samostatně a snímá její výstup; vhodné pro automatizaci, ne pro živou plochu uživatele;
   - interaktivní portál z MCP: uživatel okno vybere ručně (není plně automatické).
 - [ ] GNOME Shell extension (seznam oken / snímek okna / kurzor) jen jako poslední možnost; údržba napříč verzemi GNOME.
+
+## 0.4.0 — vlastní hotkeys a rezident
+
+- [x] RED před implementací; GREEN původních 16 skupin beze změn testů.
+- [x] --listen / --daemon / --stop, X11 passive grabs, konfigurovatelné zkratky, bez konfliktu s Print Screen.
+- [x] Lifecycle, crash cleanup, kolize, bezpečná instalace volitelné uživatelské jednotky, ECO benchmark.
+- [ ] Fyzický desktop Ubuntu 24.04 X11, skutečný systemd graphical-session target, hotkey latency s reálným hardwarem.
+- Wayland globální zkratky nejsou součástí 0.4.0; pouze pokud platforma dovolí, bez hacků a bez změn systémových zkratek.
 
 ## Později (bez automatického rozšíření scope)
 

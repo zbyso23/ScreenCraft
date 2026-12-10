@@ -1,0 +1,11 @@
+dbus-daemon[4464]: [session uid=0 pid=4464 pidfd=4] org.freedesktop.DBus.Error.AccessDenied: Failed to set fd limit to 65536: Operation not permitted
+PASS portal screenshot → primary monitor of a HiDPI layout at full resolution; portal file removed
+PASS saved crop and --crop in layout coordinates (scaled, clipped), --full
+PASS --cursor warns; --set-crop without Xwayland refused
+PASS --set-crop on Wayland: frozen portal image, layout coordinates at Xwayland scale 1 and 2, Esc
+PASS --window on Wayland: interactive portal picker, cancel, portal file kept outside temp dirs
+PASS portal denial / failure: exit 1, nothing saved
+PASS without Mutter: crop in image pixels, primary refused; single monitor without primary flag
+PASS MCP on Wayland: screen info from Mutter, primary/region/saved crop, return_image, window tools refused
+PASS no portal on the bus: clear error
+Wayland: 9 groups PASS

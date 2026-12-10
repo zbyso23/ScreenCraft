@@ -12,6 +12,9 @@ pub enum Action {
     Window,
     /// Save the output directory to the config (created right away).
     SetDir(PathBuf),
+    Listen,
+    Daemon,
+    Stop,
 }
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Options {
@@ -32,6 +35,7 @@ Usage:
   screencraft --window [--cursor|--no-cursor] [--dir PATH] [--silent]
   screencraft --set-crop | --clear-crop
   screencraft --set-dir PATH
+  screencraft --listen | --daemon | --stop
   screencraft --help | --version
 
 Capture:       saved crop area if set, otherwise the primary monitor.
@@ -45,6 +49,10 @@ Settings (saved to config.ini, nothing is captured):
                    Ctrl resizes), Enter or double-click confirms, Esc cancels
   --clear-crop     forget the saved crop (back to the whole primary monitor)
   --set-dir PATH   save the output directory (created if it does not exist)
+Resident: --listen foreground (Ctrl+C), --daemon background, --stop stop resident.
+  X11 shortcuts: Ctrl+Shift+F9 capture, F10 full, F11 crop, F12 window.
+  Configure [shortcuts] in config.ini; system Print Screen is untouched.
+  Global shortcuts on Wayland are not implemented.
 Output:  --dir PATH (created if missing), --cursor/--no-cursor, --silent
 Config:  $XDG_CONFIG_HOME/screencraft/config.ini (default ~/.config)
 Wayland: capture via xdg-desktop-portal; --set-crop needs Xwayland; no cursor.";
@@ -60,7 +68,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Options, String
     let mut o = Options::default();
     let action = |o: &mut Options, act: Action| {
         if o.action != Action::Capture {
-            return Err("only one of --set-crop, --clear-crop, --set-dir, --window".to_string());
+            return Err("only one action may be specified".to_string());
         }
         o.action = act;
         Ok(())
@@ -83,6 +91,9 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Options, String
             Some("--set-crop") => action(&mut o, Action::SetCrop)?,
             Some("--clear-crop") => action(&mut o, Action::ClearCrop)?,
             Some("--window") => action(&mut o, Action::Window)?,
+            Some("--listen") => action(&mut o, Action::Listen)?,
+            Some("--daemon") => action(&mut o, Action::Daemon)?,
+            Some("--stop") => action(&mut o, Action::Stop)?,
             Some("--help" | "-h") => o.help = true,
             Some("--version" | "-V") => o.version = true,
             _ => return Err(format!("unknown argument: {:?}", v)),
@@ -93,6 +104,13 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Options, String
     }
     if o.action != Action::Capture && (o.crop.is_some() || o.full) {
         return Err("--crop/--full only apply to a normal capture".into());
+    }
+    if matches!(o.action, Action::Listen | Action::Daemon | Action::Stop)
+        && (o.directory.is_some() || o.cursor.is_some() || o.silent || o.help || o.version)
+    {
+        return Err(
+            "resident actions use config.ini and cannot be combined with capture options".into(),
+        );
     }
     Ok(o)
 }
@@ -133,6 +151,21 @@ mod tests {
         assert!(!c.cursor && !c.sound);
         assert_eq!(c.directory, PathBuf::from("/tmp/a"));
         assert!(p(&["--help"]).unwrap().help);
+    }
+    #[test]
+    fn resident_actions() {
+        for (arg, action) in [
+            ("--listen", Action::Listen),
+            ("--daemon", Action::Daemon),
+            ("--stop", Action::Stop),
+        ] {
+            assert_eq!(p(&[arg]).unwrap().action, action);
+            for other in [
+                "--listen", "--daemon", "--stop", "--window", "--full", "--silent", "--cursor",
+            ] {
+                assert!(p(&[arg, other]).is_err());
+            }
+        }
     }
     #[test]
     fn crop_and_actions() {

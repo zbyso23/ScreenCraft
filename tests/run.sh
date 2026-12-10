@@ -12,3 +12,8 @@ python3 tests/integration.py target/release/screencraft
 python3 tests/interactive_test.py target/release
 python3 tests/wayland_test.py target/release
 python3 tests/install_test.py
+
+# ScreenCraft 0.4.0 resident shortcut acceptance tests
+python3 tests/shortcuts_test.py target/release/screencraft
+python3 tests/resident_extra.py target/release/screencraft
+python3 tests/service_test.py

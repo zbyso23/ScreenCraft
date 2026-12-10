@@ -1,0 +1,209 @@
+test_00_fixture_real_key_and_conflict (__main__.Shortcuts.test_00_fixture_real_key_and_conflict) ... ok
+test_01_existing_one_shot (__main__.Shortcuts.test_01_existing_one_shot) ... ok
+test_02_help (__main__.Shortcuts.test_02_help) ... FAIL
+test_03_default_capture_full_and_no_startup_capture (__main__.Shortcuts.test_03_default_capture_full_and_no_startup_capture) ... FAIL
+test_04_unrelated_keys_and_print_screen (__main__.Shortcuts.test_04_unrelated_keys_and_print_screen) ... FAIL
+test_05_configurable_shortcuts_and_config_preserved (__main__.Shortcuts.test_05_configurable_shortcuts_and_config_preserved) ... FAIL
+test_06_repeat_and_lock_modifiers (__main__.Shortcuts.test_06_repeat_and_lock_modifiers) ... FAIL
+test_07_crop_and_window_actions (__main__.Shortcuts.test_07_crop_and_window_actions) ... FAIL
+test_08_collision_no_steal_no_partial_grabs (__main__.Shortcuts.test_08_collision_no_steal_no_partial_grabs) ... FAIL
+test_09_sigint_sigterm_release_grabs_and_restart (__main__.Shortcuts.test_09_sigint_sigterm_release_grabs_and_restart) ... FAIL
+test_10_single_listener_and_no_implicit_capture (__main__.Shortcuts.test_10_single_listener_and_no_implicit_capture) ... FAIL
+test_11_daemon_start_stop (__main__.Shortcuts.test_11_daemon_start_stop) ... FAIL
+test_12_unsupported_wayland_no_xwayland_fallback (__main__.Shortcuts.test_12_unsupported_wayland_no_xwayland_fallback) ... FAIL
+test_13_invalid_shortcut_config_and_conflicting_actions (__main__.Shortcuts.test_13_invalid_shortcut_config_and_conflicting_actions) ... 
+  test_13_invalid_shortcut_config_and_conflicting_actions (__main__.Shortcuts.test_13_invalid_shortcut_config_and_conflicting_actions) (extra='[shortcuts]\ncapture=Ctrl+Shift+F9\nfull=Ctrl+Shift+F9\n') ... FAIL
+  test_13_invalid_shortcut_config_and_conflicting_actions (__main__.Shortcuts.test_13_invalid_shortcut_config_and_conflicting_actions) (extra='[shortcuts]\ncapture=Ctrl+Shift+NotARealKey\n') ... FAIL
+  test_13_invalid_shortcut_config_and_conflicting_actions (__main__.Shortcuts.test_13_invalid_shortcut_config_and_conflicting_actions) (args=('--listen', '--daemon')) ... FAIL
+  test_13_invalid_shortcut_config_and_conflicting_actions (__main__.Shortcuts.test_13_invalid_shortcut_config_and_conflicting_actions) (args=('--listen', '--window')) ... FAIL
+  test_13_invalid_shortcut_config_and_conflicting_actions (__main__.Shortcuts.test_13_invalid_shortcut_config_and_conflicting_actions) (args=('--stop', '--full')) ... FAIL
+test_14_one_shot_with_new_config (__main__.Shortcuts.test_14_one_shot_with_new_config) ... FAIL
+test_15_idle_cpu_no_busy_loop (__main__.Shortcuts.test_15_idle_cpu_no_busy_loop) ... FAIL
+
+======================================================================
+FAIL: test_02_help (__main__.Shortcuts.test_02_help)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 195, in test_02_help
+    self.assertIn(opt, p.stdout)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+AssertionError: b'--listen' not found in b"ScreenCraft \xe2\x80\x94 screenshot to PNG (X11, Wayland)\nUsage:\n  screencraft [--cursor|--no-cursor] [--dir PATH] [--silent] [--crop X,Y,W,H | --full]\n  screencraft --window [--cursor|--no-cursor] [--dir PATH] [--silent]\n  screencraft --set-crop | --clear-crop\n  screencraft --set-dir PATH\n  screencraft --help | --version\n\nCapture:       saved crop area if set, otherwise the primary monitor.\n  --crop X,Y,W,H   this area once (X screen coordinates; also WxH+X+Y)\n  --full           ignore the saved crop, whole primary monitor\n  --window         pick a window with the mouse and capture it\n                   (Wayland: the desktop's own screenshot picker, saved crop ignored)\nSettings (saved to config.ini, nothing is captured):\n  --set-crop       select the crop area with the mouse: drag a new area, drag inside\n                   to move, drag edges/corners to resize, arrows nudge (Shift x10,\n                   Ctrl resizes), Enter or double-click confirms, Esc cancels\n  --clear-crop     forget the saved crop (back to the whole primary monitor)\n  --set-dir PATH   save the output directory (created if it does not exist)\nOutput:  --dir PATH (created if missing), --cursor/--no-cursor, --silent\nConfig:  $XDG_CONFIG_HOME/screencraft/config.ini (default ~/.config)\nWayland: capture via xdg-desktop-portal; --set-crop needs Xwayland; no cursor.\n"
+
+======================================================================
+FAIL: test_03_default_capture_full_and_no_startup_capture (__main__.Shortcuts.test_03_default_capture_full_and_no_startup_capture)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 198, in test_03_default_capture_full_and_no_startup_capture
+    self.start(); self.assertFalse(self.files())
+    ~~~~~~~~~~^^
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 100, in start
+    self.fail(f'listener exited at startup: {log.read_text()!r}')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: listener exited at startup: 'screencraft: unknown argument: "--listen"\n'
+
+======================================================================
+FAIL: test_04_unrelated_keys_and_print_screen (__main__.Shortcuts.test_04_unrelated_keys_and_print_screen)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 206, in test_04_unrelated_keys_and_print_screen
+    self.start(); self.key('a', ()); self.key('F9', ()); self.key('Print', ()); self.key('Print')
+    ~~~~~~~~~~^^
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 100, in start
+    self.fail(f'listener exited at startup: {log.read_text()!r}')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: listener exited at startup: 'screencraft: unknown argument: "--listen"\n'
+
+======================================================================
+FAIL: test_05_configurable_shortcuts_and_config_preserved (__main__.Shortcuts.test_05_configurable_shortcuts_and_config_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 215, in test_05_configurable_shortcuts_and_config_preserved
+    original = self.cfg.read_bytes(); self.start()
+                                      ~~~~~~~~~~^^
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 100, in start
+    self.fail(f'listener exited at startup: {log.read_text()!r}')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: listener exited at startup: 'screencraft: unknown argument: "--listen"\n'
+
+======================================================================
+FAIL: test_06_repeat_and_lock_modifiers (__main__.Shortcuts.test_06_repeat_and_lock_modifiers)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 221, in test_06_repeat_and_lock_modifiers
+    self.start()
+    ~~~~~~~~~~^^
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 100, in start
+    self.fail(f'listener exited at startup: {log.read_text()!r}')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: listener exited at startup: 'screencraft: unknown argument: "--listen"\n'
+
+======================================================================
+FAIL: test_07_crop_and_window_actions (__main__.Shortcuts.test_07_crop_and_window_actions)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 232, in test_07_crop_and_window_actions
+    self.start(); before = self.x.children()
+    ~~~~~~~~~~^^
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 100, in start
+    self.fail(f'listener exited at startup: {log.read_text()!r}')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: listener exited at startup: 'screencraft: unknown argument: "--listen"\n'
+
+======================================================================
+FAIL: test_08_collision_no_steal_no_partial_grabs (__main__.Shortcuts.test_08_collision_no_steal_no_partial_grabs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 252, in test_08_collision_no_steal_no_partial_grabs
+    self.assertRegex(p.stderr.decode().lower(), r'collision|already|grab|in use|conflict|badaccess')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Regex didn't match: 'collision|already|grab|in use|conflict|badaccess' not found in 'screencraft: unknown argument: "--listen"\n'
+
+======================================================================
+FAIL: test_09_sigint_sigterm_release_grabs_and_restart (__main__.Shortcuts.test_09_sigint_sigterm_release_grabs_and_restart)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 258, in test_09_sigint_sigterm_release_grabs_and_restart
+    p = self.start(); p.send_signal(sig); p.communicate(timeout=5)
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 100, in start
+    self.fail(f'listener exited at startup: {log.read_text()!r}')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: listener exited at startup: 'screencraft: unknown argument: "--listen"\n'
+
+======================================================================
+FAIL: test_10_single_listener_and_no_implicit_capture (__main__.Shortcuts.test_10_single_listener_and_no_implicit_capture)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 265, in test_10_single_listener_and_no_implicit_capture
+    p = self.start(); second = self.cli('--listen')
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 100, in start
+    self.fail(f'listener exited at startup: {log.read_text()!r}')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: listener exited at startup: 'screencraft: unknown argument: "--listen"\n'
+
+======================================================================
+FAIL: test_11_daemon_start_stop (__main__.Shortcuts.test_11_daemon_start_stop)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 274, in test_11_daemon_start_stop
+    p = self.cli('--daemon'); self.assertEqual(p.returncode,0,p.stderr)
+                              ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : b'screencraft: unknown argument: "--daemon"\n'
+
+======================================================================
+FAIL: test_12_unsupported_wayland_no_xwayland_fallback (__main__.Shortcuts.test_12_unsupported_wayland_no_xwayland_fallback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 286, in test_12_unsupported_wayland_no_xwayland_fallback
+    self.assertRegex(p.stderr.decode().lower(), r'wayland|portal|global shortcut')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Regex didn't match: 'wayland|portal|global shortcut' not found in 'screencraft: unknown argument: "--listen"\n'
+
+======================================================================
+FAIL: test_13_invalid_shortcut_config_and_conflicting_actions (__main__.Shortcuts.test_13_invalid_shortcut_config_and_conflicting_actions) (extra='[shortcuts]\ncapture=Ctrl+Shift+F9\nfull=Ctrl+Shift+F9\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 295, in test_13_invalid_shortcut_config_and_conflicting_actions
+    self.assertRegex(p.stderr.decode().lower(),r'shortcut|hotkey|key|config|duplicate')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Regex didn't match: 'shortcut|hotkey|key|config|duplicate' not found in 'screencraft: unknown argument: "--listen"\n'
+
+======================================================================
+FAIL: test_13_invalid_shortcut_config_and_conflicting_actions (__main__.Shortcuts.test_13_invalid_shortcut_config_and_conflicting_actions) (extra='[shortcuts]\ncapture=Ctrl+Shift+NotARealKey\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 295, in test_13_invalid_shortcut_config_and_conflicting_actions
+    self.assertRegex(p.stderr.decode().lower(),r'shortcut|hotkey|key|config|duplicate')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Regex didn't match: 'shortcut|hotkey|key|config|duplicate' not found in 'screencraft: unknown argument: "--listen"\n'
+
+======================================================================
+FAIL: test_13_invalid_shortcut_config_and_conflicting_actions (__main__.Shortcuts.test_13_invalid_shortcut_config_and_conflicting_actions) (args=('--listen', '--daemon'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 301, in test_13_invalid_shortcut_config_and_conflicting_actions
+    self.assertNotIn(b'unknown argument',p.stderr.lower())
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: b'unknown argument' unexpectedly found in b'screencraft: unknown argument: "--listen"\n'
+
+======================================================================
+FAIL: test_13_invalid_shortcut_config_and_conflicting_actions (__main__.Shortcuts.test_13_invalid_shortcut_config_and_conflicting_actions) (args=('--listen', '--window'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 301, in test_13_invalid_shortcut_config_and_conflicting_actions
+    self.assertNotIn(b'unknown argument',p.stderr.lower())
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: b'unknown argument' unexpectedly found in b'screencraft: unknown argument: "--listen"\n'
+
+======================================================================
+FAIL: test_13_invalid_shortcut_config_and_conflicting_actions (__main__.Shortcuts.test_13_invalid_shortcut_config_and_conflicting_actions) (args=('--stop', '--full'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 301, in test_13_invalid_shortcut_config_and_conflicting_actions
+    self.assertNotIn(b'unknown argument',p.stderr.lower())
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: b'unknown argument' unexpectedly found in b'screencraft: unknown argument: "--stop"\n'
+
+======================================================================
+FAIL: test_14_one_shot_with_new_config (__main__.Shortcuts.test_14_one_shot_with_new_config)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 307, in test_14_one_shot_with_new_config
+    self.assertEqual(p.returncode,0,p.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : b'screencraft: invalid config line 5\n'
+
+======================================================================
+FAIL: test_15_idle_cpu_no_busy_loop (__main__.Shortcuts.test_15_idle_cpu_no_busy_loop)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 313, in test_15_idle_cpu_no_busy_loop
+    p=self.start()
+  File "/mnt/data/sc-update/ScreenCraft-master/tests/shortcuts_test.py", line 100, in start
+    self.fail(f'listener exited at startup: {log.read_text()!r}')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: listener exited at startup: 'screencraft: unknown argument: "--listen"\n'
+
+----------------------------------------------------------------------
+Ran 16 tests in 1.819s
+
+FAILED (failures=18)

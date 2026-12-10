@@ -1,0 +1,12 @@
+[Unit]
+Description=ScreenCraft global screenshot shortcuts (X11)
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+[Service]
+Type=exec
+ExecStart="%h/.local/bin/screencraft" --listen
+Restart=no
+
+[Install]
+WantedBy=graphical-session.target

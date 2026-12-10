@@ -1,0 +1,22 @@
+{
+  "backend": "isolated Xvfb 640x480; crop 80x60; sound off",
+  "idle_seconds": 5.001689364999947,
+  "idle_cpu_pct_of_one_core": 0.0,
+  "idle_rss_kib": 2344,
+  "idle_peak_rss_kib": 2344,
+  "resident_rss_after_ten_captures_kib": 2476,
+  "key_to_file_ms_samples": [
+    41.9066599999951,
+    40.71078800006944,
+    40.66585500004294,
+    40.718710999954055,
+    40.799580000111746,
+    40.73504200005118,
+    40.70689700006369,
+    40.86016099995504,
+    40.722995999885825,
+    40.7200740000917
+  ],
+  "key_to_file_ms_median": 40.72153499998876,
+  "key_to_file_ms_max": 41.9066599999951
+}

@@ -1,0 +1,211 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running unittests src/lib.rs (target/debug/build/screencraft/16ac1cbd013403ab/out/screencraft-16ac1cbd013403ab)
+
+running 29 tests
+test capture::display_tests::local_only ... ok
+test capture::tests::rects ... ok
+test capture::tests::session ... ok
+test capture::tests::selection ... ok
+test capture::ui::tests::view_maps_layout_and_xwayland_root ... ok
+test capture::wayland::tests::mutter_layout_physical_rotated ... ok
+test capture::wayland::tests::mutter_layout_logical_hidpi ... ok
+test capture::windows::tests::topmost ... ok
+test capture::wayland::tests::uris ... ok
+test cli::tests::parser ... ok
+test cli::tests::resident_actions ... ok
+test cli::tests::crop_and_actions ... ok
+test config::tests::config ... ok
+test config::tests::update_lines ... ok
+test cursor::tests::alpha ... ok
+test config::tests::shortcuts_section_and_legacy_updates ... ok
+test cursor::tests::clip ... ok
+test json::tests::b64 ... ok
+test pixel::tests::formats ... ok
+test pixel::tests::invalid ... ok
+test json::tests::roundtrip ... ok
+test select::tests::keyboard ... ok
+test png::tests::basic ... ok
+test png::tests::decode_all_filters_rgba ... ok
+test select::tests::move_and_resize ... ok
+test select::tests::new_selection_any_direction ... ok
+test storage::tests::names ... ok
+test png::tests::decode_roundtrip_and_errors ... ok
+test sound::tests::chime ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/screencraft/033351fe12077a25/out/screencraft-033351fe12077a25)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/screencraft-mcp.rs (target/debug/build/screencraft/2372afd1910303a1/out/screencraft_mcp-2372afd1910303a1)
+
+running 2 tests
+test tests::choosing ... ok
+test tests::protocol ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/storage.rs (target/debug/build/screencraft/1abbc1423bdf8f9c/out/storage-1abbc1423bdf8f9c)
+
+running 4 tests
+test failed_write_cleanup ... ok
+test concurrent ... ok
+test create_and_bad_destination ... ok
+test no_overwrite ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests screencraft
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running unittests src/lib.rs (target/release/build/screencraft/193a543981369ed5/out/screencraft-193a543981369ed5)
+
+running 29 tests
+test capture::display_tests::local_only ... ok
+test capture::tests::selection ... ok
+test capture::ui::tests::view_maps_layout_and_xwayland_root ... ok
+test capture::wayland::tests::mutter_layout_logical_hidpi ... ok
+test capture::tests::session ... ok
+test capture::tests::rects ... ok
+test capture::wayland::tests::mutter_layout_physical_rotated ... ok
+test capture::wayland::tests::uris ... ok
+test cli::tests::crop_and_actions ... ok
+test cli::tests::resident_actions ... ok
+test capture::windows::tests::topmost ... ok
+test cli::tests::parser ... ok
+test config::tests::update_lines ... ok
+test config::tests::config ... ok
+test cursor::tests::alpha ... ok
+test config::tests::shortcuts_section_and_legacy_updates ... ok
+test json::tests::b64 ... ok
+test cursor::tests::clip ... ok
+test json::tests::roundtrip ... ok
+test pixel::tests::invalid ... ok
+test pixel::tests::formats ... ok
+test select::tests::keyboard ... ok
+test select::tests::move_and_resize ... ok
+test select::tests::new_selection_any_direction ... ok
+test png::tests::decode_all_filters_rgba ... ok
+test png::tests::decode_roundtrip_and_errors ... ok
+test png::tests::basic ... ok
+test sound::tests::chime ... ok
+test storage::tests::names ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/release/build/screencraft/d5c74879d447a41c/out/screencraft-d5c74879d447a41c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/screencraft-mcp.rs (target/release/build/screencraft/919dfc1517a775ab/out/screencraft_mcp-919dfc1517a775ab)
+
+running 2 tests
+test tests::choosing ... ok
+test tests::protocol ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/storage.rs (target/release/build/screencraft/bf33644ab4d83004/out/storage-bf33644ab4d83004)
+
+running 4 tests
+test failed_write_cleanup ... ok
+test concurrent ... ok
+test create_and_bad_destination ... ok
+test no_overwrite ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests screencraft
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `release` profile [optimized] target(s) in 0.00s
+PASS CLI help/version and invalid arguments
+PASS single-monitor PNG dimensions, CRC, DEFLATE, colors, nested directory
+RandR virtual monitor fixture: [(1, 800, 100, 800, 600), (0, 0, 0, 800, 600), (0, 0, 0, 1600, 800)]
+PASS real RandR API: primary monitor at nonzero X/Y, excludes other monitor
+PASS real XFixes cursor, exact hotspot and clipping against primary monitor
+PASS cursor entirely on another monitor excluded
+PASS XDG config, tilde expansion, CLI precedence
+PASS timestamp uses process local timezone
+PASS parallel captures, no overwrite and no temporary files
+PASS invalid and unwritable destination
+PASS actual permission denial (non-root)
+PASS Wayland session never captures X11 even with valid DISPLAY
+PASS remote display rejected and missing X server error
+PASS procedural FM audio through ALSA PCM; --silent/config disable; no audio on failed save
+PASS audio failure preserves screenshot and exit code 0
+PASS one-shot process exits; no lingering ScreenCraft process
+PASS real X11 RGB565 (16-bit) conversion
+Integration: 16 groups PASS
+PASS --set-crop: drag new area, move, keyboard nudge/resize, Enter saves
+PASS saved crop used by default; --full and one-off --crop (clipped to screen)
+PASS --set-crop: preselected crop, corner resize; Esc and right click cancel without changes
+PASS --set-crop: double-click confirms; --clear-crop
+PASS --window: click/Enter captures the topmost window under the pointer; Esc cancels
+PASS --set-dir creates the directory and saves it as the default
+PASS MCP: initialize, tools/list, screen info, list/screenshot windows, crop, region, image content, errors
+PASS Wayland session: window tools refused, capture and --set-crop go to the portal (never X11)
+Interactive + MCP: 8 groups PASS
+dbus-daemon[4906]: [session uid=0 pid=4906 pidfd=4] org.freedesktop.DBus.Error.AccessDenied: Failed to set fd limit to 65536: Operation not permitted
+PASS portal screenshot → primary monitor of a HiDPI layout at full resolution; portal file removed
+PASS saved crop and --crop in layout coordinates (scaled, clipped), --full
+PASS --cursor warns; --set-crop without Xwayland refused
+PASS --set-crop on Wayland: frozen portal image, layout coordinates at Xwayland scale 1 and 2, Esc
+PASS --window on Wayland: interactive portal picker, cancel, portal file kept outside temp dirs
+PASS portal denial / failure: exit 1, nothing saved
+PASS without Mutter: crop in image pixels, primary refused; single monitor without primary flag
+PASS MCP on Wayland: screen info from Mutter, primary/region/saved crop, return_image, window tools refused
+PASS no portal on the bus: clear error
+Wayland: 9 groups PASS
+Installed: /tmp/screencraft-install-ahse0dt7/.local/bin/screencraft
+Installed: /tmp/screencraft-install-ahse0dt7/.local/bin/screencraft-mcp
+Installed: /tmp/screencraft-install-ahse0dt7/.local/share/applications/io.github.zbyso23.ScreenCraft.desktop
+Desktop keyboard shortcuts and MCP clients unchanged. See README.md.
+Executables removed. Configuration, screenshots, shortcuts, MCP client settings and portal permissions were not changed.
+Executables removed. Configuration, screenshots, shortcuts, MCP client settings and portal permissions were not changed.
+PASS install/uninstall with isolated HOME, preserved config
+test_00_fixture_real_key_and_conflict (__main__.Shortcuts.test_00_fixture_real_key_and_conflict) ... ok
+test_01_existing_one_shot (__main__.Shortcuts.test_01_existing_one_shot) ... ok
+test_02_help (__main__.Shortcuts.test_02_help) ... ok
+test_03_default_capture_full_and_no_startup_capture (__main__.Shortcuts.test_03_default_capture_full_and_no_startup_capture) ... ok
+test_04_unrelated_keys_and_print_screen (__main__.Shortcuts.test_04_unrelated_keys_and_print_screen) ... ok
+test_05_configurable_shortcuts_and_config_preserved (__main__.Shortcuts.test_05_configurable_shortcuts_and_config_preserved) ... ok
+test_06_repeat_and_lock_modifiers (__main__.Shortcuts.test_06_repeat_and_lock_modifiers) ... ok
+test_07_crop_and_window_actions (__main__.Shortcuts.test_07_crop_and_window_actions) ... ok
+test_08_collision_no_steal_no_partial_grabs (__main__.Shortcuts.test_08_collision_no_steal_no_partial_grabs) ... ok
+test_09_sigint_sigterm_release_grabs_and_restart (__main__.Shortcuts.test_09_sigint_sigterm_release_grabs_and_restart) ... ok
+test_10_single_listener_and_no_implicit_capture (__main__.Shortcuts.test_10_single_listener_and_no_implicit_capture) ... ok
+test_11_daemon_start_stop (__main__.Shortcuts.test_11_daemon_start_stop) ... ok
+test_12_unsupported_wayland_no_xwayland_fallback (__main__.Shortcuts.test_12_unsupported_wayland_no_xwayland_fallback) ... ok
+test_13_invalid_shortcut_config_and_conflicting_actions (__main__.Shortcuts.test_13_invalid_shortcut_config_and_conflicting_actions) ... ok
+test_14_one_shot_with_new_config (__main__.Shortcuts.test_14_one_shot_with_new_config) ... ok
+test_15_idle_cpu_no_busy_loop (__main__.Shortcuts.test_15_idle_cpu_no_busy_loop) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 8.885s
+
+OK
+test_16_shutdown_during_crop (__main__.Lifecycle.test_16_shutdown_during_crop) ... ok
+test_17_crash_cleanup (__main__.Lifecycle.test_17_crash_cleanup) ... ok
+test_18_crop_config_section_preservation (__main__.Lifecycle.test_18_crop_config_section_preservation) ... ok
+test_19_stop_no_unrelated_process (__main__.Lifecycle.test_19_stop_no_unrelated_process) ... ok
+test_20_daemon_collision (__main__.Lifecycle.test_20_daemon_collision) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.296s
+
+OK
+PASS optional user service installation, failure-safe uninstall and foreign unit protection (mock systemctl)

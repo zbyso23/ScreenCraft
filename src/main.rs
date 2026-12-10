@@ -57,6 +57,12 @@ fn run() -> Res<()> {
         println!("screencraft {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
+    match opts.action {
+        Action::Listen => return Ok(screencraft::resident::listen()?),
+        Action::Daemon => return Ok(screencraft::resident::daemon()?),
+        Action::Stop => return Ok(screencraft::resident::stop()?),
+        _ => {}
+    }
     let c = opts.apply(config::load()?);
     match &opts.action {
         Action::SetDir(p) => {
@@ -95,6 +101,7 @@ fn run() -> Res<()> {
             return Ok(());
         }
         Action::Window | Action::Capture => {}
+        Action::Listen | Action::Daemon | Action::Stop => unreachable!(),
     }
     let dir = config::expand(&c.directory)?;
     let ts = storage::timestamp()?;

@@ -1,4 +1,19 @@
-# ScreenCraft 0.1 — naměřené benchmarky
+# ScreenCraft — naměřené benchmarky
+
+## 0.4.0 — resident hotkeys
+
+Izolované Xvfb 640×480, crop 80×60, sound=false, Rust 1.100.1 release, Debian 13. `tests/resident_benchmark.py`, `RESIDENT_BENCHMARK_RAW.json`.
+
+| Metrika | Hodnota |
+|---|---:|
+| Idle CPU (5.00 s, /proc ticks) | 0.0 % jednoho jádra |
+| RSS v klidu | 2344 KiB (2.29 MiB) |
+| RSS po 10 snímcích | 2476 KiB |
+| Klávesa → publikované PNG, medián / max | 40.72 / 41.91 ms |
+
+Latence obsahuje XTest a polling testovacího harnessu, nikoliv čistou latenci capture enginu; CPU 0 ticků není záruka absolutně nulové režie. Bez fyzického desktopu.
+
+## Historické benchmarky 0.1
 
 Prostředí: Debian 13 kontejner, AMD EPYC 9V74, Xvfb 24-bit TrueColor, overlay filesystem, Rust 1.100.1 stable release (LTO, stripped). 5 samostatných procesů na rozlišení, medians. `--silent`, bez kurzoru, deterministické 32×32 barevné bloky. Není to fyzický desktop ani N4020.
 

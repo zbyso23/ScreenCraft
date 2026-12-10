@@ -1,5 +1,31 @@
 # ScreenCraft — REPORT
 
+## 0.4.0 — GREEN / resident hotkeys
+
+Build: Debian 13 x86_64, dodaný Rust 1.100.1 stable, offline/locked, LTO/strip. `tests/run.sh` dokončen celý s exit 0 (`evidence/GREEN_FULL.log`, `.exitcode`).
+
+| Kontrola | Výsledek |
+|---|---|
+| fmt + Clippy -D warnings | PASS |
+| Cargo debug | PASS: 29 lib + 2 MCP + 4 storage = 35 |
+| Cargo release | PASS: 35 |
+| X11 integration | PASS: 16 skupin |
+| Interaktivní overlay + MCP | PASS: 8 skupin |
+| Wayland mock | PASS: 9 skupin |
+| Původní RED suite | PASS: 16/16, soubory testů a fixture shodné s RED overlay |
+| Dodatečné lifecycle | PASS: 5/5 (shutdown během overlaye, SIGKILL, config, stop unrelated, daemon collision) |
+| Install/uninstall | PASS |
+| Optional user service | PASS mock systemctl, nikoli živá session |
+| Resident benchmark | PASS, 0 CPU ticks / 5 s; RSS 2344 KiB; medián 40.72 ms klávesa → PNG, 10 vzorků |
+
+První GREEN pokus odhalil `NoSymbol` → nenulový X keycode; explicitně opraveno bez změny testu. První kompletní regrese byla ukončena timeoutem po první Wayland skupině; příčina nepotvrzena. Samostatný rerun nové i původní 0.3.2 prošel 9/9 a následující kompletní běh skončil exit 0. Logy obou pokusů zachovány. D-Bus v kontejneru hlásil omezení fd limitu, neblokovalo PASS.
+
+Binárky: screencraft 638960 B, screencraft-mcp 617928 B; maximální GLIBC symbol 2.39 / 2.34. Žádné nové Cargo dependency; X11 využívá již existující libX11. Capture, storage, PNG, Wayland a MCP zdrojáky beze změny. Ze starých testů upraveny pouze dvě verze očekávaných CLI výstupů (integration/install). Zdrojový archiv neobsahuje build cache ani dva náhodné screenshoty v adresáři `b''` z původního archivu.
+
+Rozhodnutí: hotkey akce na release, další akce při busy ignorovány, config snímání znovu načten při každém capture, po změně mapy/zkratek restart. Wayland resident záměrně nepodporován; původní capture portal zachován. Fyzický Ubuntu/GNOME X11, N4020, skutečná uživatelská service/autostart, živý Wayland compositor NOT RUN. `systemd-analyze verify` zde nemohl ověřit ExecStart kvůli neinstalované cestě v reálném HOME; mock test prošel. Při násilném zabití uprostřed zápisu může zůstat skrytý temp (původní storage kontrakt). `--daemon` záměrně odpojuje stderr po startupu, service/foreground pro diagnostiku.
+
+Následující sekce jsou historické výsledky, nikoli nově měřené benchmarky.
+
 ## 0.3 (Wayland přes portál)
 
 | Kontrola | Výsledek |

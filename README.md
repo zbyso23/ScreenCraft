@@ -1,17 +1,17 @@
-# ScreenCraft 0.3 — native Linux Print Screen
+# ScreenCraft 0.4.0 — native Linux screenshot utility
 
-**Print Screen → PNG → FM cinknutí → exit.** Žádný daemon, účet, telemetrie, síťové API, asset ani externí Cargo crate. Okno na obrazovce se ukáže jen při interaktivním výběru výřezu (`--set-crop`) nebo okna (`--window`).
+**Screenshot → PNG → FM cinknutí → exit.** Volitelné vlastní globální zkratky v lehkém rezidentním režimu na X11. Žádný účet, telemetrie, síťové API, asset ani externí Cargo crate. Okno na obrazovce se ukáže jen při interaktivním výběru výřezu (`--set-crop`) nebo okna (`--window`).
 
 Dvě binárky nad jednou knihovnou:
 
-- `screencraft` — CLI, které se váže na Print Screen (snímek, výběr výřezu, výběr okna).
+- `screencraft` — jednorázové CLI a volitelný rezident s vlastními zkratkami (snímek, výběr výřezu, výběr okna).
 - `screencraft-mcp` — MCP server (stdio) pro AI agenty: snímek obrazovky/výřezu, seznam oken a snímek zvoleného okna.
 
 ## Stav a důležitá omezení
 
 - Funkční X11 backend (Xorg, XRandR ≥ 1.5, TrueColor). Testováno skutečným Xvfb; skutečné Ubuntu 24.04, fyzické monitory a reproduktory musí projít smoke testem na cílovém počítači.
 - Wayland (0.3): snímek přes xdg-desktop-portal (Screenshot) a geometrii monitorů z GNOME Mutter. Funguje primární monitor, uložený výřez, `--crop`/`--full` a MCP `take_screenshot`/`get_screen_info`. `--window` jde přes nativní výběr kompozitoru, `--set-crop` přes Xwayland nad zmrazeným snímkem z portálu. Zatím **ne**: kurzor a MCP nástroje pro okna, viz [Wayland](#3c-wayland). XWayland se nikdy nepoužívá jako falešný zdroj obrazu. Ověřeno proti mocku portálu, na skutečném GNOME zatím ne.
-- Binárky `bin/screencraft` a `bin/screencraft-mcp` jsou Linux x86_64 ELF (0.2 sestaveno Rust 1.97 stable, stripped, LTO). Nejvyšší přímo požadovaný symbol GLIBC_2.34, Ubuntu 24.04 používá novější glibc; skutečný běh na Ubuntu v tomto prostředí neověřen.
+- Binárky `bin/screencraft` a `bin/screencraft-mcp` jsou Linux x86_64 ELF (0.4.0 sestaveno Rust 1.100.1 stable, stripped, LTO). Nejvyšší přímo požadovaný symbol GLIBC_2.39, odpovídající glibc Ubuntu 24.04; skutečný běh na Ubuntu v tomto prostředí neověřen.
 - Pro standardní X11 desktop zachytí skutečné pixely framebufferu v obdélníku primárního monitoru. Hardwarové transformace, zrcadlení, fractional scaling a výstupy s nestandardním mapováním fyzických pixelů vyžadují zvláštní ověření. V konfiguraci s více monitory bez jednoznačně deklarovaného primárního monitoru skončí s chybou, neukládá celý desktop.
 
 ## 1. Instalace bez root
@@ -29,23 +29,38 @@ Instalátor nainstaluje obě binárky do `~/.local/bin`: přednostně z lokáln�
 
 Potřebné runtime knihovny (obě binárky): `libX11.so.6`, `libXrandr.so.2`, `libXfixes.so.3`, `libdbus-1.so.3`, `libz.so.1`, glibc, libgcc_s, libm a jejich systémové závislosti. Volitelně `libasound.so.2` pro zvuk. Na Ubuntu balíčky typicky `libx11-6 libxrandr2 libxfixes3 libdbus-1-3 zlib1g libasound2t64` (na desktopu Ubuntu bývají všechny předinstalované, i na čistém Waylandu). Pokud chybí, instaluj pomocí správce balíčků dle své konfigurace. Instalátor sám nic nestahuje.
 
-## 2. GNOME — přiřazení Print Screen
-
-Nejprve ověř typ relace:
+## 2. Vlastní globální zkratky (X11)
 
 ```sh
-echo "$XDG_SESSION_TYPE"
+screencraft --listen    # popředí, Ctrl+C ukončí
+screencraft --daemon    # pozadí, úspěch až po registraci všech zkratek
+screencraft --stop      # zastaví rezident na stejném DISPLAY
 ```
 
-Funguje `x11` (všechny funkce) i `wayland` (základní snímek a výřez, viz [Wayland](#3c-wayland)). Ubuntu 26.04 / GNOME 50 už Xorg relaci pro GNOME nemá.
+Výchozí zkratky:
 
-1. Nastavení → Klávesnice → Zobrazit a přizpůsobit zkratky (View and Customize Shortcuts).
-2. V kategorii Snímky obrazovky (Screenshots) odstraň kolizi výchozího Print Screen, případně zvol jinou zkratku.
-3. Vlastní klávesové zkratky (Custom Shortcuts) → Přidat.
-4. Název `ScreenCraft`, příkaz zadej s absolutní cestou, např. `/home/USER/.local/bin/screencraft --cursor` (nahraď USER skutečným jménem). Nevyžaduje shell.
-5. Přiřaď `Print`, případně `Ctrl+Print`, `Alt+Print` nebo `Shift+Print`, pokud je kombinace volná.
+| Zkratka | Akce |
+|---|---|
+| Ctrl+Shift+F9 | Uložený výřez, jinak primární monitor |
+| Ctrl+Shift+F10 | Celý primární monitor |
+| Ctrl+Shift+F11 | Nastavit uložený výřez |
+| Ctrl+Shift+F12 | Vybrat okno a vyfotit |
 
-ScreenCraft sám neregistruje hotkey, není trvale v paměti. Při odinstalaci zkratku odstraň ručně nebo obnov výchozí.
+ScreenCraft čeká na události X11. Akce se spustí při uvolnění klávesy; držení neopakuje snímek. Při probíhající akci se další zkratky ignorují. Každá akce používá existující jednorázové CLI, znovu načte konfiguraci a po dokončení skončí. Rezident nezachytává obraz při startu a nedrží obrazové buffery. Kolize kterékoli zkratky znamená neúspěšný start, všechny již získané graby se uvolní. Systémový Print Screen (včetně kombinací) je rezervován a nemění se. Po změně hotkey konfigurace nebo mapování klávesnice rezident restartuj. `--listen`, `--daemon`, `--stop` jsou samostatné akce; nastavení snímání se bere z INI. Jeden rezident na uživatele a X server. `--daemon` odpojuje standardní I/O; pro diagnostiku použij `--listen` nebo službu a její journal.
+
+**Wayland:** vlastní globální zkratky nejsou v 0.4.0 implementovány. `--listen`/`--daemon` skončí s vysvětlením, bez Xwayland fallbacku. Jednorázové snímání a MCP fungují dle původních schopností portálu. Žádné změny konfigurace GNOME/KDE, evdev, root ani obcházení compositoru.
+
+### Volitelná uživatelská služba
+
+```sh
+./install.sh --service
+systemctl --user daemon-reload
+systemctl --user enable --now screencraft.service
+# ukončení a vypnutí automatického startu:
+systemctl --user disable --now screencraft.service
+```
+
+Instalátor pouze uloží jednotku; bez druhého příkazu se služba nezapne. Pouze pro X11 session s funkčním systemd user managerem, aktivním `graphical-session.target` a správně importovaným `DISPLAY`/`XAUTHORITY`. V případě kolize služba skončí, bez restartovací smyčky. Pokud desktop správu grafické relace přes systemd nepodporuje, použij `--listen` nebo `--daemon`. Služba je testována instalací s mock systemctl, nikoli na skutečném desktopovém přihlášení.
 
 ## 3. Konfigurace
 
@@ -56,9 +71,17 @@ directory=~/Pictures/Screenshots
 cursor=false
 sound=true
 crop=410,250,1280,720
+
+[shortcuts]
+capture=Ctrl+Shift+F9
+full=Ctrl+Shift+F10
+crop=Ctrl+Shift+F11
+window=Ctrl+Shift+F12
 ```
 
 `crop=X,Y,ŠÍŘKA,VÝŠKA` je uložený výřez v souřadnicích X obrazovky (všechny monitory, počátek vlevo nahoře). Když chybí, snímá se celý primární monitor. Klíče `directory` a `crop` umí zapsat i samo CLI (`--set-dir`, `--set-crop`, `--clear-crop`) a MCP server. Ostatní řádky a komentáře se při zápisu zachovají.
+
+Klíče capture konfigurace patří před `[shortcuts]`; sekce je volitelná a neuvedené zkratky mají default. Názvy kláves jsou X11 keysym (např. F8, a), modifikátory Ctrl/Control, Shift, Alt, Super/Meta, s povinným Ctrl/Alt/Super. Neplatné a duplicitní vazby se odmítnou při startu rezidentu.
 
 Prázdné řádky a komentáře `#`/`;` jsou povolené. Boolean `true`/`false`; neznámé nebo neplatné položky jsou chybou. CLI má přednost. `~/` expanduje HOME i bez shellu. Relativní cílová cesta se vztahuje k pracovnímu adresáři procesu. Výstupní PNG má oprávnění 0600, adresáře vzniknou podle umask.
 
@@ -95,7 +118,7 @@ Obrazovka zamrzne a ztmaví se, vybraná oblast je v plném jasu s úchyty a pop
 | potvrdit | Enter, mezerník nebo dvojklik do výřezu |
 | zrušit | Esc, `q` nebo pravé tlačítko (konfigurace se nezmění, návratový kód 1) |
 
-Po potvrzení se výřez uloží jako `crop=` a každý další `screencraft` (např. z Print Screen) fotí jen tuto oblast. Výřez může přesahovat přes více monitorů. Pokud se změní rozlišení, ořízne se na aktuální obrazovku. Hodí se třeba dvě zkratky: `Print` → `screencraft` a `Shift+Print` → `screencraft --set-crop`.
+Po potvrzení se výřez uloží jako `crop=` a každý další `screencraft` nebo Ctrl+Shift+F9 fotí jen tuto oblast. Výřez může přesahovat přes více monitorů. Pokud se změní rozlišení, ořízne se na aktuální obrazovku.
 
 ### Snímek okna (`--window`)
 
@@ -153,6 +176,9 @@ RUST_TOOLCHAIN_DIR=/path/to/rust-toolchain ./build.sh
 ./tests/run.sh
 python3 tests/interactive_test.py target/release   # overlay přes XTest + MCP relace
 python3 tests/wayland_test.py target/release       # Wayland: mock portálu + Mutteru na privátní D-Bus
+python3 tests/shortcuts_test.py target/release/screencraft
+python3 tests/resident_extra.py target/release/screencraft
+python3 tests/resident_benchmark.py target/release/screencraft
 python3 tests/benchmark.py target/release/screencraft BENCHMARK_RAW.json
 ```
 
@@ -164,4 +190,4 @@ Pro build je potřeba systémový linker (např. gcc/binutils) a uvedené dynami
 ./uninstall.sh
 ```
 
-Odstraní obě binárky a `.desktop` soubor. Zůstává konfigurace, screenshoty i povolení v portálu. Klávesovou zkratku a registraci v MCP klientovi odstraň ručně.
+Před odinstalací zastav ručně spuštěný rezident (`screencraft --stop` nebo Ctrl+C). Odstraní obě binárky a `.desktop` soubor. Pokud je přítomna naše volitelná service, bezpečně ji nejdřív vypne; při selhání nebo cizí/modifikované jednotce odinstalaci přeruší. Zůstává konfigurace, screenshoty, systémové zkratky, MCP klient a povolení v portálu.

@@ -12,6 +12,7 @@ pub struct Config {
     pub sound: bool,
     /// Saved crop area in X screen (root) coordinates; `None` = whole primary monitor.
     pub crop: Option<Rect>,
+    pub shortcuts: [String; 4],
 }
 impl Default for Config {
     fn default() -> Self {
@@ -20,6 +21,13 @@ impl Default for Config {
             cursor: false,
             sound: true,
             crop: None,
+            shortcuts: [
+                "Ctrl+Shift+F9",
+                "Ctrl+Shift+F10",
+                "Ctrl+Shift+F11",
+                "Ctrl+Shift+F12",
+            ]
+            .map(str::to_owned),
         }
     }
 }
@@ -40,6 +48,7 @@ pub fn expand(p: &Path) -> io::Result<PathBuf> {
 }
 pub fn parse(text: &str) -> io::Result<Config> {
     let mut c = Config::default();
+    let mut shortcuts = false;
     for (i, line) in text.lines().enumerate() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
@@ -51,8 +60,20 @@ pub fn parse(text: &str) -> io::Result<Config> {
                 format!("invalid config line {}", i + 1),
             )
         };
+        if line == "[shortcuts]" {
+            shortcuts = true;
+            continue;
+        }
         let (key, value) = line.split_once('=').ok_or_else(err)?;
         let value = value.trim();
+        if shortcuts {
+            let index = ["capture", "full", "crop", "window"]
+                .iter()
+                .position(|k| *k == key.trim())
+                .ok_or_else(err)?;
+            c.shortcuts[index] = value.to_owned();
+            continue;
+        }
         match key.trim() {
             "directory" if !value.is_empty() => c.directory = value.into(),
             "cursor" => c.cursor = value.parse().map_err(|_| err())?,
@@ -85,11 +106,22 @@ pub fn load() -> io::Result<Config> {
 pub fn set_line(text: &str, key: &str, value: Option<&str>) -> String {
     let mut out = String::new();
     let mut done = false;
+    let mut section = false;
     for line in text.lines() {
-        let is_key = line
-            .trim()
-            .split_once('=')
-            .is_some_and(|(k, _)| k.trim() == key);
+        if line.trim().starts_with('[') {
+            if !section && !done {
+                if let Some(v) = value {
+                    out.push_str(&format!("{key}={v}\n"));
+                }
+                done = true;
+            }
+            section = true;
+        }
+        let is_key = !section
+            && line
+                .trim()
+                .split_once('=')
+                .is_some_and(|(k, _)| k.trim() == key);
         if is_key {
             if let (Some(v), false) = (value, done) {
                 out.push_str(&format!("{key}={v}\n"));
@@ -156,6 +188,7 @@ mod tests {
                     width: 30,
                     height: 40
                 }),
+                ..Config::default()
             }
         );
         assert!(parse("cursor=maybe").is_err());
@@ -163,6 +196,18 @@ mod tests {
         assert!(parse("crop=1,2,3").is_err());
         assert_eq!(parse("crop=none").unwrap().crop, None);
         assert_eq!(parse("").unwrap(), Config::default());
+    }
+    #[test]
+    fn shortcuts_section_and_legacy_updates() {
+        let t = "# keep\nsound=false\n[shortcuts]\ncapture=Ctrl+Shift+F8\ncrop=Ctrl+Shift+F7\n";
+        let cfg = parse(t).unwrap();
+        assert_eq!(cfg.shortcuts[0], "Ctrl+Shift+F8");
+        assert_eq!(cfg.shortcuts[2], "Ctrl+Shift+F7");
+        let u = set_line(t, "crop", Some("1,2,3,4"));
+        assert_eq!(parse(&u).unwrap().crop, Some("1,2,3,4".parse().unwrap()));
+        assert_eq!(parse(&u).unwrap().shortcuts, cfg.shortcuts);
+        assert_eq!(set_line(&u, "crop", None), t);
+        assert!(parse("[shortcuts]\nunknown=F9").is_err());
     }
     #[test]
     fn update_lines() {

@@ -6,6 +6,7 @@ pub mod dbus;
 pub mod json;
 pub mod pixel;
 pub mod png;
+pub mod resident;
 pub mod select;
 pub mod shoot;
 pub mod sound;

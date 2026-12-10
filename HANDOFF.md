@@ -1,5 +1,9 @@
 # Předávka: na čem pokračovat
 
+## Aktualizace 0.4.0 (lokální release, nepushováno)
+
+Přidán `src/resident.rs`, CLI rezidentní akce, INI `[shortcuts]`, volitelná uživatelská service. Původní capture backendy a MCP implementace nedotčeny. Původní RED testy beze změny, doplněny lifecycle a service testy. Viz REPORT.md, README.md, SPEC.md (SC.17). Wayland vlastní globální zkratky záměrně nedodány, fyzická relace a service smoke test zbývá. Následující text je historická předávka 0.3.2.
+
 Stav k 2026-12-10, větev `master`, verze 0.3.2. Vedlejší větve `claude/crop-window-mcp` a `claude/wayland-portal` jsou celé zamergované (PR #1–#3).
 
 ## Hotovo
