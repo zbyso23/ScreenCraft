@@ -1,4 +1,4 @@
-# ScreenCraft 0.1 — implementační specifikace
+# ScreenCraft — implementační specifikace (0.1 + rozšíření 0.2)
 
 Rozsah dle zadání SC.00–SC.12; žádný nový aplikační režim. Ubuntu 24.04 x86_64, Rust stable, nula Cargo dependencies. X11 je jediný funkční capture backend v 0.1. Wayland omezení je výslovně povolený výsledek průzkumu v SC.02.
 
@@ -16,11 +16,14 @@ Rozsah dle zadání SC.00–SC.12; žádný nový aplikační režim. Ubuntu 24.
 | SC.09 | Spustitelné Rust a Xvfb testy, explicitní fyzické testy NOT RUN | REPORT.md |
 | SC.10 | Čtyři rozlišení, pět opakování, peak RSS, časové fáze | tests/benchmark.py, BENCHMARK_RAW.json |
 | SC.11 | Zdrojový strom, dokumentace, testy a ELF binárka | ZIP obsah |
-| SC.12 | Žádné GUI, screenshot history, region select, editor, clipboard, tray, recording ani cloud | Inspekce zdrojů a CLI |
+| SC.12 | Žádná screenshot history, editor, clipboard, tray, recording ani cloud. (0.2: region select a window select povoleny, viz SC.13–SC.15) | Inspekce zdrojů a CLI |
+| SC.13 | Výřez: `crop=X,Y,W,H` v root souřadnicích, `--crop`, `--full`, `--clear-crop`; ořez na aktuální obrazovku; atomický zápis konfigurace zachovávající ostatní řádky | Rust testy config/cli/rect, `tests/interactive_test.py` |
+| SC.14 | Overlay (`--set-crop`, `--window`): override-redirect okno přes celou obrazovku, zmrazený snímek v server-side pixmapách (světlý + ztmavený), grab myši a klávesnice, výběr jako čistý stavový automat (`select.rs`); okno z `_NET_CLIENT_LIST_STACKING` (fallback XQueryTree), vnější rámeček `_NET_FRAME_EXTENTS` minus `_GTK_FRAME_EXTENTS`; snímek okna ze zmrazeného obrazu | Rust testy select/windows, XTest v Xvfb |
+| SC.15 | `screencraft-mcp`: samostatný zdroják `src/bin/screencraft-mcp.rs`, stdio JSON-RPC 2.0, vlastní JSON parser (`json.rs`), 7 nástrojů; stdout pouze protokol; snímek okna s volitelnou aktivací (`_NET_ACTIVE_WINDOW`, bez WM `XMapRaised`) | Rust testy protokolu, end-to-end MCP relace v Xvfb |
 
 ## Pipeline a vlastnictví prostředků
 
-`CLI/config → session check → local X display → primary rectangle → XImage → row converter (+ optional cursor) → PNG zlib stream → temp file → sync → atomic publish → sound → exit`
+`CLI/MCP/config → session check → local X display → area (region | saved crop | primary monitor | window) → XImage → row converter (+ optional cursor) → PNG zlib stream → temp file → sync → atomic publish → sound → exit`
 
 - XImage, XRandR monitor list, cursor image a X display mají RAII uvolnění. Xlib capture serializován v rámci procesu; primární geometrie není měnitelná zvenčí. Nevyžaduje X server pro --help/--version nebo Rust unit testy.
 - Žádné FFI volání po jednotlivém pixelu. 32bit little-endian BGRX fast path; 8/16/24/32bpp TrueColor s platnými souvislými maskami, endian a stride. Unsupported visual/layout fail closed.

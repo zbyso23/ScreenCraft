@@ -1,35 +1,42 @@
-use screencraft::{capture, cli, config, png, sound, storage};
-use std::{
-    env,
-    io::{self, Write},
-    time::{Duration, Instant},
+use screencraft::{
+    capture::{
+        self,
+        ui::{self, Mode, Picked},
+        x11::{self, Conn, Frame},
+    },
+    cli::{self, Action},
+    config, shoot, sound, storage,
 };
-struct TimedWriter<'a, W> {
-    inner: &'a mut W,
-    elapsed: &'a mut Duration,
-    enabled: bool,
-}
-impl<W: Write> Write for TimedWriter<'_, W> {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        if !self.enabled {
-            return self.inner.write(buf);
-        }
-        let t = Instant::now();
-        let r = self.inner.write(buf);
-        *self.elapsed += t.elapsed();
-        r
+use std::{
+    env, fs, io,
+    path::{Path, PathBuf},
+    time::Instant,
+};
+type Res<T> = Result<T, Box<dyn std::error::Error>>;
+fn require_x11() -> io::Result<()> {
+    if capture::is_wayland(
+        env::var_os("XDG_SESSION_TYPE").as_deref(),
+        env::var_os("WAYLAND_DISPLAY").as_deref(),
+    ) {
+        return Err(io::Error::other(
+            "Wayland session: capture is not supported; use an Xorg session",
+        ));
     }
-    fn flush(&mut self) -> io::Result<()> {
-        self.inner.flush()
+    Ok(())
+}
+/// Absolute (or ~-relative) form of a directory given on the command line.
+fn stable_dir(p: &Path) -> io::Result<PathBuf> {
+    if p.is_absolute() || p.starts_with("~") {
+        Ok(p.into())
+    } else {
+        Ok(env::current_dir()?.join(p))
     }
 }
-fn run() -> Result<(), Box<dyn std::error::Error>> {
+fn run() -> Res<()> {
     let start = Instant::now();
     let opts = cli::parse(env::args_os().skip(1)).map_err(io::Error::other)?;
     if opts.help {
-        println!(
-            "ScreenCraft 0.1.0 — primary monitor screenshot\nUsage: screencraft [--cursor|--no-cursor] [--dir PATH] [--silent]\n       screencraft --help | --version\nX11: supported. Wayland: not supported in 0.1 (no silent primary-monitor API).\nConfig: $XDG_CONFIG_HOME/screencraft/config.ini (default ~/.config)"
-        );
+        println!("{}", cli::HELP);
         return Ok(());
     }
     if opts.version {
@@ -37,48 +44,60 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     let c = opts.apply(config::load()?);
-    let dir = config::expand(&c.directory)?;
-    if capture::is_wayland(
-        env::var_os("XDG_SESSION_TYPE").as_deref(),
-        env::var_os("WAYLAND_DISPLAY").as_deref(),
-    ) {
-        return Err(io::Error::other("Wayland session: silent primary-monitor capture not supported in 0.1; use an Xorg session").into());
+    match &opts.action {
+        Action::SetDir(p) => {
+            let p = stable_dir(p)?;
+            let text = p
+                .to_str()
+                .ok_or_else(|| io::Error::other("directory path must be valid UTF-8"))?;
+            let expanded = config::expand(&p)?;
+            fs::create_dir_all(&expanded)?;
+            let cfg = config::update("directory", Some(text))?;
+            eprintln!("screencraft: directory saved to {}", cfg.display());
+            println!("{}", expanded.display());
+            return Ok(());
+        }
+        Action::ClearCrop => {
+            config::update("crop", None)?;
+            println!("crop=none");
+            return Ok(());
+        }
+        Action::SetCrop => {
+            require_x11()?;
+            let conn = Conn::open()?;
+            let picked = ui::run(&conn, Mode::Crop(c.crop), None)?;
+            drop(conn);
+            let Some(Picked::Crop(r)) = picked else {
+                return Err(io::Error::other("selection cancelled; crop unchanged").into());
+            };
+            let cfg = config::update("crop", Some(&r.to_string()))?;
+            eprintln!("screencraft: crop saved to {}", cfg.display());
+            println!("crop={r}");
+            return Ok(());
+        }
+        Action::Window | Action::Capture => require_x11()?,
     }
+    let dir = config::expand(&c.directory)?;
     let ts = storage::timestamp()?;
     let t = Instant::now();
-    let frame = capture::x11::capture(c.cursor)?;
+    let frame: Frame = match opts.action {
+        Action::Window => {
+            let conn = Conn::open()?;
+            let cursor = if c.cursor { Some(conn.cursor()?) } else { None };
+            let list = conn.windows()?;
+            match ui::run(&conn, Mode::Window(&list), cursor)? {
+                Some(Picked::Window(_, f)) => *f,
+                _ => return Err(io::Error::other("window selection cancelled").into()),
+            }
+        }
+        _ => match c.crop {
+            Some(r) => x11::capture_rect(r, c.cursor)?,
+            None => x11::capture(c.cursor)?,
+        },
+    };
     let cap = t.elapsed();
-    let mut conversion = Duration::ZERO;
-    let mut encoding = Duration::ZERO;
-    let mut buffered_write = Duration::ZERO;
     let bench = env::var_os("SCREENCRAFT_BENCH").is_some_and(|v| v == "1");
-    let t = Instant::now();
-    let path = storage::save(&dir, &ts, |w| {
-        let a = Instant::now();
-        let mut writer = TimedWriter {
-            inner: w,
-            elapsed: &mut buffered_write,
-            enabled: bench,
-        };
-        let result = png::encode(
-            &mut writer,
-            frame.rect().width,
-            frame.rect().height,
-            |y, row| {
-                if bench {
-                    let t = Instant::now();
-                    let r = frame.row(y, row);
-                    conversion += t.elapsed();
-                    r
-                } else {
-                    frame.row(y, row)
-                }
-            },
-        );
-        encoding = a.elapsed();
-        result
-    })?;
-    let save = t.elapsed();
+    let (path, tm) = shoot::save(&frame, &dir, &ts, bench)?;
     drop(frame);
     if c.sound {
         if let Err(e) = sound::confirm() {
@@ -89,14 +108,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!(
             "BENCH capture_ms={:.3} conversion_ms={:.3} encode_ms={:.3} buffered_write_ms={:.3} save_overhead_ms={:.3} total_ms={:.3}",
             cap.as_secs_f64() * 1000.0,
-            conversion.as_secs_f64() * 1000.0,
-            encoding
-                .saturating_sub(conversion)
-                .saturating_sub(buffered_write)
+            tm.conversion.as_secs_f64() * 1000.0,
+            tm.encoding
+                .saturating_sub(tm.conversion)
+                .saturating_sub(tm.buffered_write)
                 .as_secs_f64()
                 * 1000.0,
-            buffered_write.as_secs_f64() * 1000.0,
-            save.saturating_sub(encoding).as_secs_f64() * 1000.0,
+            tm.buffered_write.as_secs_f64() * 1000.0,
+            tm.save.saturating_sub(tm.encoding).as_secs_f64() * 1000.0,
             start.elapsed().as_secs_f64() * 1000.0
         )
     }
