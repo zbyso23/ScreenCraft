@@ -1,5 +1,23 @@
 # ScreenCraft — REPORT
 
+## 0.3 (Wayland přes portál)
+
+| Kontrola | Výsledek |
+|---|---|
+| cargo fmt --check, clippy --all-targets -D warnings | PASS |
+| cargo test (debug i release) | PASS: 26 lib (nově PNG dekodér všech filtrů a 16 bit, Mutter layout HiDPI/rotace, URI), 2 MCP, 4 storage |
+| tests/integration.py | PASS: 16 skupin (Wayland relace nikdy nesnímá X11) |
+| tests/interactive_test.py | PASS: 8 skupin |
+| tests/wayland_test.py | PASS: 7 skupin: skutečný libdbus klient proti mocku portálu a Mutteru (ctypes + libdbus) na privátním dbus-daemon |
+| tests/install_test.py | PASS (+ .desktop soubor) |
+
+Ověřeno proti mocku: primární monitor smíšeného DPI layoutu (1024×768 @1 + 2560×1440 @2) dá PNG 2560×1440 ve správném místě. Výřez přes oba monitory a ořez mimo plochu fungují v layout souřadnicích. Ověřeno pořadí volání Register → GetCurrentState → Screenshot (interactive=false, modal=false), smazání souboru portálu, zamítnutí a chyba portálu (nic se neuloží), situace bez Mutteru (fail closed, výřez v pixelech snímku), MCP na Waylandu a chybějící portál.
+
+NOT RUN: skutečný GNOME/xdg-desktop-portal-gnome. Na tom závisí chování dialogu povolení při spuštění z klávesové zkratky, skutečné rozměry snímku při fractional scalingu a umístění souboru portálu.
+
+---
+
+
 ## 0.2 (výřez, výběr okna, MCP)
 
 Prostředí: Debian x86_64, Xvfb, rustc/cargo 1.97 stable, offline build, nula Cargo dependencies. Binárky max GLIBC_2.34.

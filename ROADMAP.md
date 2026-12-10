@@ -25,9 +25,22 @@
 - [ ] Smoke test na GNOME Xorg: overlay nad skutečným WM a compositorem, GNOME CSD okna (_GTK_FRAME_EXTENTS), aktivace okna přes _NET_ACTIVE_WINDOW, HiDPI.
 - [ ] Popisky overlaye v UTF-8 (Xft/fontset) místo Latin-1 core fontu.
 
+## 0.3 — Wayland, fáze 1
+
+- [x] D-Bus klient nad libdbus (FFI, bez crates), Screenshot portál, host Registry (app id).
+- [x] Rozložení monitorů a škálování z Mutter DisplayConfig; mapování layout → pixely snímku.
+- [x] Dekodér PNG (inflate + všechny filtry), ořez na primární monitor / výřez, smazání souboru portálu.
+- [x] CLI a MCP `take_screenshot`/`get_screen_info` na Waylandu; testy proti mocku portálu.
+- [ ] Ověřit na skutečném GNOME 46 (Ubuntu 24.04 Wayland) a GNOME 50 (Ubuntu 26.04): dialog povolení při spuštění ze zkratky, název/ikona v dialogu, umístění souboru portálu, fractional scaling, rotace.
+
+## 0.4 — Wayland, fáze 2 (návrh)
+
+- [ ] `--set-crop` na Waylandu: stávající overlay přes Xwayland (fullscreen okno), zmrazený obraz z portálu.
+- [ ] `--window` na Waylandu: interaktivní portál (GNOME UI).
+- [ ] Volitelná GNOME Shell extension pro seznam oken / snímek okna / kurzor (MCP), pokud bude potřeba.
+
 ## Později (bez automatického rozšíření scope)
 
-- Wayland pouze pokud existuje podporovaný a autorizovaný postup splňující primary-monitor a no-dialog požadavky. Zvážit portal/PipeWire s explicitní konfigurací, nikoli obcházení oprávnění.
 - XShm capture pouze pokud skutečné N4020 benchmarky prokážou přínos; současný backend zůstává funkční bez SHM.
 
 Editor, historie, clipboard, tray, profily, recording a cloud zůstávají mimo rozsah. GUI je jen overlay pro výběr výřezu a okna.

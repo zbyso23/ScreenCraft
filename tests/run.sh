@@ -10,4 +10,5 @@ cargo test --release --locked --offline
 ./build.sh
 python3 tests/integration.py target/release/screencraft
 python3 tests/interactive_test.py target/release
+python3 tests/wayland_test.py target/release
 python3 tests/install_test.py

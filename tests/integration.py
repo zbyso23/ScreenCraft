@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory(prefix='screencraft-integration-') as td:
     d=Path(td); cfg=d/'config'; home=d/'home'; home.mkdir(); dest=d/'new'/'shots'
     with xvfb(1600,800) as (display, desk):
         env=env_for(display,cfg); env['HOME']=str(home)
-        assert b'0.2.0' in run(env,'--version').stdout; assert b'--cursor' in run(env,'--help').stdout
+        assert b'0.3.0' in run(env,'--version').stdout; assert b'--cursor' in run(env,'--help').stdout
         run(env,'--unknown',success=False); run(env,'--dir',success=False); passed('CLI help/version and invalid arguments')
         desk.rect(0,0,1600,800,0x112233); desk.rect(0,0,800,800,0x00ff00); desk.rect(800,100,400,600,0x0000ff); desk.rect(1200,100,400,600,0x123456); desk.flush()
         p=path(run(env,'--silent','--dir',dest)); im=png(p); assert im[:2]==(1600,800); assert pixel(im,1,1)==(0,255,0); assert pixel(im,850,150)==(0,0,255); assert pixel(im,1250,150)==(18,52,86); passed('single-monitor PNG dimensions, CRC, DEFLATE, colors, nested directory')
@@ -90,9 +90,10 @@ with tempfile.TemporaryDirectory(prefix='screencraft-integration-') as td:
             try: run(env,'--dir',noaccess,'--silent',success=False); assert not list(noaccess.iterdir())
             finally: noaccess.chmod(0o700)
         passed('actual permission denial (non-root)')
+        # Wayland goes to the screenshot portal, never to X11 (here: no session bus → clean failure).
         for value in ['wayland','Wayland']:
-            e=env.copy(); e['XDG_SESSION_TYPE']=value; p=run(e,'--dir',d/'wayland',success=False); assert b'Wayland' in p.stderr
-        e=env.copy(); e['WAYLAND_DISPLAY']='wayland-0'; run(e,'--dir',d/'wayland',success=False); assert not (d/'wayland').exists(); passed('Wayland fail-closed even with valid DISPLAY')
+            e=env.copy(); e['XDG_SESSION_TYPE']=value; e['DBUS_SESSION_BUS_ADDRESS']='unix:path=/nonexistent'; p=run(e,'--dir',d/'wayland',success=False); assert b'D-Bus' in p.stderr, p.stderr
+        e=env.copy(); e['WAYLAND_DISPLAY']='wayland-0'; e['DBUS_SESSION_BUS_ADDRESS']='unix:path=/nonexistent'; run(e,'--dir',d/'wayland',success=False); assert not (d/'wayland').exists(); passed('Wayland session never captures X11 even with valid DISPLAY')
         e=env.copy(); e['DISPLAY']='remote.example:0'; p=run(e,'--silent',success=False); assert b'remote' in p.stderr
         e['DISPLAY']=':65500'; p=run(e,'--silent',success=False); assert b'DISPLAY' in p.stderr; passed('remote display rejected and missing X server error')
         # Actual ALSA PCM path to a local null/file sink; no audio hardware needed.

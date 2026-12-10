@@ -2,6 +2,7 @@ pub mod capture;
 pub mod cli;
 pub mod config;
 pub mod cursor;
+pub mod dbus;
 pub mod json;
 pub mod pixel;
 pub mod png;

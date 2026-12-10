@@ -2,6 +2,7 @@ use screencraft::{
     capture::{
         self,
         ui::{self, Mode, Picked},
+        wayland::{self, Area},
         x11::{self, Conn, Frame},
     },
     cli::{self, Action},
@@ -13,14 +14,17 @@ use std::{
     time::Instant,
 };
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
-fn require_x11() -> io::Result<()> {
-    if capture::is_wayland(
+fn is_wayland() -> bool {
+    capture::is_wayland(
         env::var_os("XDG_SESSION_TYPE").as_deref(),
         env::var_os("WAYLAND_DISPLAY").as_deref(),
-    ) {
-        return Err(io::Error::other(
-            "Wayland session: capture is not supported; use an Xorg session",
-        ));
+    )
+}
+fn require_x11(what: &str) -> io::Result<()> {
+    if is_wayland() {
+        return Err(io::Error::other(format!(
+            "{what} is not available on Wayland yet; set the area with --crop/crop= in the config or the MCP set_crop tool"
+        )));
     }
     Ok(())
 }
@@ -63,7 +67,7 @@ fn run() -> Res<()> {
             return Ok(());
         }
         Action::SetCrop => {
-            require_x11()?;
+            require_x11("--set-crop")?;
             let conn = Conn::open()?;
             let picked = ui::run(&conn, Mode::Crop(c.crop), None)?;
             drop(conn);
@@ -75,11 +79,26 @@ fn run() -> Res<()> {
             println!("crop={r}");
             return Ok(());
         }
-        Action::Window | Action::Capture => require_x11()?,
+        Action::Window => require_x11("--window")?,
+        Action::Capture => {}
     }
     let dir = config::expand(&c.directory)?;
     let ts = storage::timestamp()?;
     let t = Instant::now();
+    let bench = env::var_os("SCREENCRAFT_BENCH").is_some_and(|v| v == "1");
+    if is_wayland() {
+        if c.cursor {
+            eprintln!(
+                "screencraft: warning: the mouse cursor is not available through the Wayland portal"
+            );
+        }
+        let area = c.crop.map_or(Area::Primary, Area::Layout);
+        let shot = wayland::capture(area)?;
+        let cap = t.elapsed();
+        let (path, tm) = shoot::save(&shot.frame, &dir, &ts, bench)?;
+        drop(shot);
+        return finish(c.sound, bench, start, cap, tm, path);
+    }
     let frame: Frame = match opts.action {
         Action::Window => {
             let conn = Conn::open()?;
@@ -96,10 +115,19 @@ fn run() -> Res<()> {
         },
     };
     let cap = t.elapsed();
-    let bench = env::var_os("SCREENCRAFT_BENCH").is_some_and(|v| v == "1");
     let (path, tm) = shoot::save(&frame, &dir, &ts, bench)?;
     drop(frame);
-    if c.sound {
+    finish(c.sound, bench, start, cap, tm, path)
+}
+fn finish(
+    sound_on: bool,
+    bench: bool,
+    start: Instant,
+    cap: std::time::Duration,
+    tm: shoot::Timings,
+    path: PathBuf,
+) -> Res<()> {
+    if sound_on {
         if let Err(e) = sound::confirm() {
             eprintln!("screencraft: warning: screenshot saved; audio: {e}")
         }

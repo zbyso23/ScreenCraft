@@ -1,5 +1,5 @@
 //! X11 capture: one serialized Xlib connection per process, RAII for every X resource.
-use super::{Monitor, Rect, primary, xlib::*};
+use super::{Image as Source, Monitor, Rect, primary, xlib::*};
 use crate::{
     cursor::Cursor,
     pixel::{Converter, Format},
@@ -130,10 +130,12 @@ impl Frame {
         }
         Ok(Self { shot, rect, cursor })
     }
-    pub fn rect(&self) -> Rect {
+}
+impl Source for Frame {
+    fn rect(&self) -> Rect {
         self.rect
     }
-    pub fn row(&self, y: u32, dst: &mut [u8]) -> io::Result<()> {
+    fn row(&self, y: u32, dst: &mut [u8]) -> io::Result<()> {
         if y >= self.rect.height || dst.len() != self.rect.width as usize * 3 {
             return Err(io::Error::other("invalid row"));
         }

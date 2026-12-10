@@ -1,4 +1,4 @@
-# ScreenCraft — implementační specifikace (0.1 + rozšíření 0.2)
+# ScreenCraft — implementační specifikace (0.1 + rozšíření 0.2, 0.3)
 
 Rozsah dle zadání SC.00–SC.12; žádný nový aplikační režim. Ubuntu 24.04 x86_64, Rust stable, nula Cargo dependencies. X11 je jediný funkční capture backend v 0.1. Wayland omezení je výslovně povolený výsledek průzkumu v SC.02.
 
@@ -19,6 +19,7 @@ Rozsah dle zadání SC.00–SC.12; žádný nový aplikační režim. Ubuntu 24.
 | SC.12 | Žádná screenshot history, editor, clipboard, tray, recording ani cloud. (0.2: region select a window select povoleny, viz SC.13–SC.15) | Inspekce zdrojů a CLI |
 | SC.13 | Výřez: `crop=X,Y,W,H` v root souřadnicích, `--crop`, `--full`, `--clear-crop`; ořez na aktuální obrazovku; atomický zápis konfigurace zachovávající ostatní řádky | Rust testy config/cli/rect, `tests/interactive_test.py` |
 | SC.14 | Overlay (`--set-crop`, `--window`): override-redirect okno přes celou obrazovku, zmrazený snímek v server-side pixmapách (světlý + ztmavený), grab myši a klávesnice, výběr jako čistý stavový automat (`select.rs`); okno z `_NET_CLIENT_LIST_STACKING` (fallback XQueryTree), vnější rámeček `_NET_FRAME_EXTENTS` minus `_GTK_FRAME_EXTENTS`; snímek okna ze zmrazeného obrazu | Rust testy select/windows, XTest v Xvfb |
+| SC.16 | Wayland: Screenshot portál (neinteraktivní, `handle_token`, match na Response před voláním, timeout 120 s), host Registry `io.github.zbyso23.ScreenCraft` (best effort), Mutter `GetCurrentState` → logické monitory (layout-mode, scale, transform), měřítko odvozené z rozměru snímku, PNG dekodér, smazání souboru portálu; bez Mutteru primární monitor fail closed | Rust testy (layout, URI, PNG), `tests/wayland_test.py` (mock portálu a Mutteru na privátní D-Bus) |
 | SC.15 | `screencraft-mcp`: samostatný zdroják `src/bin/screencraft-mcp.rs`, stdio JSON-RPC 2.0, vlastní JSON parser (`json.rs`), 7 nástrojů; stdout pouze protokol; snímek okna s volitelnou aktivací (`_NET_ACTIVE_WINDOW`, bez WM `XMapRaised`) | Rust testy protokolu, end-to-end MCP relace v Xvfb |
 
 ## Pipeline a vlastnictví prostředků
@@ -34,7 +35,7 @@ Rozsah dle zadání SC.00–SC.12; žádný nový aplikační režim. Ubuntu 24.
 
 ## Wayland
 
-Záměrně není neúplný backend. GNOME Shell Screenshot D-Bus rozhraní je omezené; Screenshot portal nezaručuje tiché snímání primárního monitoru a může vyžadovat souhlas; ScreenCast/PipeWire pracuje s uživatelem autorizovaným streamem, ne univerzálním tichým one-shot API. Budoucí backend pouze pokud půjde splnit kontrakt. Žádná privátní API obcházející oprávnění.
+Od 0.3 přes xdg-desktop-portal Screenshot (uživatel povolí jednou, uloženo v permission store portálu) a GNOME Mutter DisplayConfig pro primární monitor a škálování. Žádná privátní API, žádné obcházení oprávnění: povolení uděluje uživatel v dialogu GNOME a lze ho odebrat v Nastavení. Overlay a seznam oken na Waylandu zatím nejsou (viz ROADMAP).
 
 - https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.ScreenCast.html
 - https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.Screenshot.html

@@ -3,11 +3,13 @@
 //! stdout carries protocol messages only; diagnostics go to stderr.
 use screencraft::{
     capture::{
-        self, Rect, clip,
+        self, Image, Rect, clip,
+        wayland::{self, Area},
         windows::{WindowInfo, visible_rect},
         x11::{self, Conn},
     },
     config,
+    dbus::Bus,
     json::{self, Value, base64},
     obj, shoot, sound, storage,
 };
@@ -21,8 +23,8 @@ use std::{
 
 const PROTOCOLS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_IMAGE_BYTES: u64 = 10 * 1024 * 1024;
-const INSTRUCTIONS: &str = "ScreenCraft takes PNG screenshots of the local X11 desktop and saves them to disk. \
-Coordinates are X screen pixels (all monitors, origin top-left). take_screenshot uses the saved crop area when one is set, \
+const INSTRUCTIONS: &str = "ScreenCraft takes PNG screenshots of the local desktop (X11, or Wayland through the screenshot portal) and saves them to disk. \
+Coordinates: X11 = X screen pixels; Wayland = compositor layout (logical) pixels; get_screen_info tells which. Origin top-left, all monitors. take_screenshot uses the saved crop area when one is set, \
 otherwise the primary monitor. Use list_windows then screenshot_window to capture one application window. \
 Set return_image=true only when you need to see the pixels.";
 
@@ -72,12 +74,15 @@ type ToolResult = Result<(String, Value, Option<PathBuf>), String>;
 fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
 }
-fn require_x11() -> Result<(), String> {
-    if capture::is_wayland(
+fn is_wayland() -> bool {
+    capture::is_wayland(
         env::var_os("XDG_SESSION_TYPE").as_deref(),
         env::var_os("WAYLAND_DISPLAY").as_deref(),
-    ) {
-        return Err("Wayland session: capture is not supported; use an Xorg session".into());
+    )
+}
+fn require_x11() -> Result<(), String> {
+    if is_wayland() {
+        return Err("not available on Wayland: Wayland gives applications no window list; use take_screenshot with a region".into());
     }
     Ok(())
 }
@@ -145,7 +150,7 @@ fn output(a: &Value, c: &config::Config) -> Result<Output, String> {
         sound: opt_bool(a, "sound")?.unwrap_or(c.sound),
     })
 }
-fn save(frame: &x11::Frame, o: &Output) -> Result<PathBuf, String> {
+fn save(frame: &impl Image, o: &Output) -> Result<PathBuf, String> {
     let ts = storage::timestamp().map_err(err)?;
     let (path, _) = shoot::save(frame, &o.dir, &ts, false).map_err(err)?;
     if o.sound {
@@ -226,7 +231,6 @@ fn choose(list: &[WindowInfo], a: &Value) -> Result<WindowInfo, String> {
     }
 }
 fn take_screenshot(a: &Value) -> ToolResult {
-    require_x11()?;
     let c = config::load().map_err(err)?;
     let o = output(a, &c)?;
     let full = opt_bool(a, "full_monitor")?.unwrap_or(false);
@@ -234,6 +238,36 @@ fn take_screenshot(a: &Value) -> ToolResult {
         Some(r) => Some(rect_arg(r)?),
         None => None,
     };
+    if is_wayland() {
+        let (area, source) = match (region, full, c.crop) {
+            (Some(r), _, _) => (Area::Layout(r), "region"),
+            (None, false, Some(r)) => (Area::Layout(r), "saved_crop"),
+            _ => (Area::Primary, "primary_monitor"),
+        };
+        let shot = wayland::capture(area).map_err(err)?;
+        let path = save(&shot.frame, &o)?;
+        let (r, px) = (shot.layout, shot.frame.rect());
+        return Ok((
+            format!(
+                "Saved {} ({}x{} px; area {}x{} at {},{} layout; {source}; Wayland portal)",
+                path.display(),
+                px.width,
+                px.height,
+                r.width,
+                r.height,
+                r.x,
+                r.y
+            ),
+            obj![
+                ("path", path.display().to_string()),
+                ("area", rect_json(r)),
+                ("pixels", obj![("width", px.width), ("height", px.height)]),
+                ("source", source),
+                ("backend", "wayland-portal")
+            ],
+            Some(path),
+        ));
+    }
     let (frame, source) = match (region, full, c.crop) {
         (Some(r), _, _) => (x11::capture_rect(r, o.cursor), "region"),
         (None, false, Some(r)) => (x11::capture_rect(r, o.cursor), "saved_crop"),
@@ -254,7 +288,9 @@ fn take_screenshot(a: &Value) -> ToolResult {
         obj![
             ("path", path.display().to_string()),
             ("area", rect_json(r)),
-            ("source", source)
+            ("pixels", obj![("width", r.width), ("height", r.height)]),
+            ("source", source),
+            ("backend", "x11")
         ],
         Some(path),
     ))
@@ -332,7 +368,45 @@ fn screen_info() -> ToolResult {
         ("directory", dir.display().to_string()),
         ("config", config::path().map_err(err)?.display().to_string()),
     ];
-    require_x11()?;
+    if is_wayland() {
+        let bus = Bus::session().map_err(err)?;
+        let l = wayland::display_layout(&bus)
+            .map_err(|e| format!("{e}; the monitor layout is only available on GNOME (Mutter)"))?;
+        let s = l.stage().ok_or("no monitors")?;
+        let mons: Vec<Value> = l
+            .monitors
+            .iter()
+            .map(|m| {
+                let mut j = rect_json(m.rect);
+                if let Value::Obj(o) = &mut j {
+                    o.push(("primary".into(), m.primary.into()))
+                }
+                j
+            })
+            .collect();
+        if let Value::Obj(o) = &mut v {
+            o.insert(0, ("backend".into(), "wayland-portal".into()));
+            o.insert(
+                1,
+                (
+                    "coordinates".into(),
+                    if l.logical {
+                        "layout (logical pixels)"
+                    } else {
+                        "layout (physical pixels)"
+                    }
+                    .into(),
+                ),
+            );
+            o.insert(2, ("screen".into(), rect_json(s)));
+            o.insert(3, ("monitors".into(), mons.into()));
+            o.insert(4, ("max_scale".into(), Value::Num(l.max_scale)));
+            if let Some(cr) = c.crop {
+                o.push(("crop_on_screen".into(), clip(cr, s).map(rect_json).into()));
+            }
+        }
+        return Ok((v.to_string(), v, None));
+    }
     let conn = Conn::open().map_err(err)?;
     let s = conn.root_rect();
     let mons: Vec<Value> = conn
@@ -348,14 +422,10 @@ fn screen_info() -> ToolResult {
         })
         .collect();
     if let Value::Obj(o) = &mut v {
-        o.insert(
-            0,
-            (
-                "screen".into(),
-                obj![("width", s.width), ("height", s.height)],
-            ),
-        );
-        o.insert(1, ("monitors".into(), mons.into()));
+        o.insert(0, ("backend".into(), "x11".into()));
+        o.insert(1, ("coordinates".into(), "X screen pixels".into()));
+        o.insert(2, ("screen".into(), rect_json(s)));
+        o.insert(3, ("monitors".into(), mons.into()));
         if let Some(cr) = c.crop {
             o.push(("crop_on_screen".into(), clip(cr, s).map(rect_json).into()));
         }
