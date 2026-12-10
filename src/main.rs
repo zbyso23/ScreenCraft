@@ -91,8 +91,11 @@ fn run() -> Res<()> {
                 "screencraft: warning: the mouse cursor is not available through the Wayland portal"
             );
         }
-        let area = c.crop.map_or(Area::Primary, Area::Layout);
-        let shot = wayland::capture(area)?;
+        // --window: the compositor's own picker chooses the window/area; saved crop does not apply.
+        let shot = match opts.action {
+            Action::Window => wayland::capture_interactive()?,
+            _ => wayland::capture(c.crop.map_or(Area::Primary, Area::Layout))?,
+        };
         let cap = t.elapsed();
         let (path, tm) = shoot::save(&shot.frame, &dir, &ts, bench)?;
         drop(shot);

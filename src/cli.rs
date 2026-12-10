@@ -26,7 +26,7 @@ pub struct Options {
     pub help: bool,
     pub version: bool,
 }
-pub const HELP: &str = "ScreenCraft — screenshot to PNG (X11)
+pub const HELP: &str = "ScreenCraft — screenshot to PNG (X11, Wayland)
 Usage:
   screencraft [--cursor|--no-cursor] [--dir PATH] [--silent] [--crop X,Y,W,H | --full]
   screencraft --window [--cursor|--no-cursor] [--dir PATH] [--silent]
@@ -38,6 +38,7 @@ Capture:       saved crop area if set, otherwise the primary monitor.
   --crop X,Y,W,H   this area once (X screen coordinates; also WxH+X+Y)
   --full           ignore the saved crop, whole primary monitor
   --window         pick a window with the mouse and capture it
+                   (Wayland: the desktop's own screenshot picker, saved crop ignored)
 Settings (saved to config.ini, nothing is captured):
   --set-crop       select the crop area with the mouse: drag a new area, drag inside
                    to move, drag edges/corners to resize, arrows nudge (Shift x10,
@@ -46,7 +47,7 @@ Settings (saved to config.ini, nothing is captured):
   --set-dir PATH   save the output directory (created if it does not exist)
 Output:  --dir PATH (created if missing), --cursor/--no-cursor, --silent
 Config:  $XDG_CONFIG_HOME/screencraft/config.ini (default ~/.config)
-X11 only; Wayland sessions are refused.";
+Wayland: capture via xdg-desktop-portal; --set-crop and the cursor are X11 only.";
 fn path_arg(a: &mut impl Iterator<Item = OsString>, name: &str) -> Result<PathBuf, String> {
     let p = a.next().ok_or(format!("{name} needs a path"))?;
     if p.is_empty() || p.to_string_lossy().starts_with("--") {

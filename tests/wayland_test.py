@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Wayland backend end-to-end: real libdbus client against a mock Screenshot portal and Mutter
 DisplayConfig on a private dbus-daemon (no service activation). Python stdlib only."""
+import atexit
 import json
 import os
 from pathlib import Path
@@ -49,6 +50,7 @@ with tempfile.TemporaryDirectory(prefix='screencraft-wayland-') as td:
 </busconfig>''')
     daemon = subprocess.Popen(['dbus-daemon', f'--config-file={conf}', '--nofork', '--print-address=1'],
                               stdout=subprocess.PIPE, text=True)
+    atexit.register(daemon.kill)  # never leave the bus behind when an assert fails
     address = daemon.stdout.readline().strip(); assert address.startswith('unix:'), address
     env = {k: v for k, v in os.environ.items() if k not in ('DISPLAY', 'SCREENCRAFT_BENCH')}
     env.update(DBUS_SESSION_BUS_ADDRESS=address, XDG_SESSION_TYPE='wayland', WAYLAND_DISPLAY='wayland-0',
