@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+import os, subprocess, tempfile
+from pathlib import Path
+root=Path(__file__).resolve().parents[1]
+with tempfile.TemporaryDirectory(prefix='screencraft-install-') as td:
+    home=Path(td); env=os.environ.copy(); env['HOME']=str(home)
+    config=home/'.config/screencraft/config.ini'; config.parent.mkdir(parents=True); config.write_text('sound=false\n')
+    p=home/'.local/bin/screencraft'
+    subprocess.run([str(root/'install.sh')],env=env,check=True)
+    assert p.is_file() and os.access(p,os.X_OK)
+    assert subprocess.check_output([str(p),'--version'],env=env).strip()==b'screencraft 0.1.0'
+    subprocess.run([str(root/'uninstall.sh')],env=env,check=True)
+    assert not p.exists() and config.read_text()=='sound=false\n'
+    subprocess.run([str(root/'uninstall.sh')],env=env,check=True)
+print('PASS install/uninstall with isolated HOME, preserved config')

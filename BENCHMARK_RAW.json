@@ -1,0 +1,294 @@
+{
+  "binary_bytes": 440120,
+  "profile": "Xvfb 24-bit TrueColor, 32x32 color blocks, --silent, 5 runs",
+  "results": [
+    {
+      "width": 1366,
+      "height": 768,
+      "median": {
+        "capture_ms": 13.598,
+        "conversion_ms": 1.07,
+        "encode_ms": 5.753,
+        "buffered_write_ms": 0.011,
+        "save_overhead_ms": 1.515,
+        "total_ms": 22.968,
+        "process_wall_ms": 26.181,
+        "peak_rss_kib": 9888,
+        "png_bytes": 30624
+      },
+      "samples": [
+        {
+          "capture_ms": 13.598,
+          "conversion_ms": 1.07,
+          "encode_ms": 7.078,
+          "buffered_write_ms": 0.013,
+          "save_overhead_ms": 21.767,
+          "total_ms": 44.022,
+          "process_wall_ms": 49.581,
+          "peak_rss_kib": 9880,
+          "png_bytes": 30624
+        },
+        {
+          "capture_ms": 18.292,
+          "conversion_ms": 0.992,
+          "encode_ms": 6.552,
+          "buffered_write_ms": 0.01,
+          "save_overhead_ms": 1.686,
+          "total_ms": 27.935,
+          "process_wall_ms": 33.639,
+          "peak_rss_kib": 9888,
+          "png_bytes": 30624
+        },
+        {
+          "capture_ms": 14.524,
+          "conversion_ms": 1.14,
+          "encode_ms": 5.753,
+          "buffered_write_ms": 0.011,
+          "save_overhead_ms": 1.215,
+          "total_ms": 22.968,
+          "process_wall_ms": 26.181,
+          "peak_rss_kib": 9964,
+          "png_bytes": 30624
+        },
+        {
+          "capture_ms": 12.948,
+          "conversion_ms": 0.87,
+          "encode_ms": 5.482,
+          "buffered_write_ms": 0.011,
+          "save_overhead_ms": 1.362,
+          "total_ms": 21.023,
+          "process_wall_ms": 24.327,
+          "peak_rss_kib": 9920,
+          "png_bytes": 30624
+        },
+        {
+          "capture_ms": 12.268,
+          "conversion_ms": 1.212,
+          "encode_ms": 5.577,
+          "buffered_write_ms": 0.012,
+          "save_overhead_ms": 1.515,
+          "total_ms": 20.888,
+          "process_wall_ms": 24.135,
+          "peak_rss_kib": 9888,
+          "png_bytes": 30624
+        }
+      ]
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "median": {
+        "capture_ms": 27.775,
+        "conversion_ms": 1.777,
+        "encode_ms": 12.08,
+        "buffered_write_ms": 0.027,
+        "save_overhead_ms": 1.83,
+        "total_ms": 45.208,
+        "process_wall_ms": 47.927,
+        "peak_rss_kib": 17952,
+        "png_bytes": 61666
+      },
+      "samples": [
+        {
+          "capture_ms": 15.68,
+          "conversion_ms": 1.704,
+          "encode_ms": 10.869,
+          "buffered_write_ms": 0.025,
+          "save_overhead_ms": 1.548,
+          "total_ms": 30.157,
+          "process_wall_ms": 33.537,
+          "peak_rss_kib": 17976,
+          "png_bytes": 61666
+        },
+        {
+          "capture_ms": 44.033,
+          "conversion_ms": 1.747,
+          "encode_ms": 12.08,
+          "buffered_write_ms": 0.026,
+          "save_overhead_ms": 1.372,
+          "total_ms": 59.808,
+          "process_wall_ms": 62.861,
+          "peak_rss_kib": 17852,
+          "png_bytes": 61666
+        },
+        {
+          "capture_ms": 27.775,
+          "conversion_ms": 1.777,
+          "encode_ms": 11.998,
+          "buffered_write_ms": 0.131,
+          "save_overhead_ms": 3.123,
+          "total_ms": 45.208,
+          "process_wall_ms": 47.927,
+          "peak_rss_kib": 17952,
+          "png_bytes": 61666
+        },
+        {
+          "capture_ms": 29.927,
+          "conversion_ms": 1.852,
+          "encode_ms": 12.398,
+          "buffered_write_ms": 0.029,
+          "save_overhead_ms": 2.156,
+          "total_ms": 46.761,
+          "process_wall_ms": 49.669,
+          "peak_rss_kib": 17976,
+          "png_bytes": 61666
+        },
+        {
+          "capture_ms": 11.213,
+          "conversion_ms": 2.011,
+          "encode_ms": 12.127,
+          "buffered_write_ms": 0.027,
+          "save_overhead_ms": 1.83,
+          "total_ms": 27.694,
+          "process_wall_ms": 30.853,
+          "peak_rss_kib": 17892,
+          "png_bytes": 61666
+        }
+      ]
+    },
+    {
+      "width": 2560,
+      "height": 1440,
+      "median": {
+        "capture_ms": 30.48,
+        "conversion_ms": 3.208,
+        "encode_ms": 19.76,
+        "buffered_write_ms": 0.072,
+        "save_overhead_ms": 1.283,
+        "total_ms": 54.775,
+        "process_wall_ms": 57.702,
+        "peak_rss_kib": 30504,
+        "png_bytes": 103872
+      },
+      "samples": [
+        {
+          "capture_ms": 62.336,
+          "conversion_ms": 3.265,
+          "encode_ms": 19.011,
+          "buffered_write_ms": 0.089,
+          "save_overhead_ms": 1.283,
+          "total_ms": 86.5,
+          "process_wall_ms": 89.207,
+          "peak_rss_kib": 30508,
+          "png_bytes": 103872
+        },
+        {
+          "capture_ms": 30.48,
+          "conversion_ms": 3.006,
+          "encode_ms": 19.727,
+          "buffered_write_ms": 0.066,
+          "save_overhead_ms": 0.978,
+          "total_ms": 54.775,
+          "process_wall_ms": 57.702,
+          "peak_rss_kib": 30504,
+          "png_bytes": 103872
+        },
+        {
+          "capture_ms": 11.642,
+          "conversion_ms": 3.28,
+          "encode_ms": 20.204,
+          "buffered_write_ms": 0.071,
+          "save_overhead_ms": 1.437,
+          "total_ms": 37.226,
+          "process_wall_ms": 40.381,
+          "peak_rss_kib": 30640,
+          "png_bytes": 103872
+        },
+        {
+          "capture_ms": 52.802,
+          "conversion_ms": 2.955,
+          "encode_ms": 19.76,
+          "buffered_write_ms": 0.116,
+          "save_overhead_ms": 1.167,
+          "total_ms": 77.255,
+          "process_wall_ms": 80.044,
+          "peak_rss_kib": 30488,
+          "png_bytes": 103872
+        },
+        {
+          "capture_ms": 11.431,
+          "conversion_ms": 3.208,
+          "encode_ms": 20.044,
+          "buffered_write_ms": 0.072,
+          "save_overhead_ms": 1.645,
+          "total_ms": 36.92,
+          "process_wall_ms": 39.573,
+          "peak_rss_kib": 30504,
+          "png_bytes": 103872
+        }
+      ]
+    },
+    {
+      "width": 3840,
+      "height": 2160,
+      "median": {
+        "capture_ms": 32.267,
+        "conversion_ms": 7.348,
+        "encode_ms": 50.036,
+        "buffered_write_ms": 0.218,
+        "save_overhead_ms": 1.337,
+        "total_ms": 93.835,
+        "process_wall_ms": 96.506,
+        "peak_rss_kib": 66612,
+        "png_bytes": 237471
+      },
+      "samples": [
+        {
+          "capture_ms": 126.249,
+          "conversion_ms": 7.348,
+          "encode_ms": 50.036,
+          "buffered_write_ms": 0.218,
+          "save_overhead_ms": 1.36,
+          "total_ms": 186.137,
+          "process_wall_ms": 189.545,
+          "peak_rss_kib": 66616,
+          "png_bytes": 237471
+        },
+        {
+          "capture_ms": 38.806,
+          "conversion_ms": 7.867,
+          "encode_ms": 60.73,
+          "buffered_write_ms": 0.35,
+          "save_overhead_ms": 1.337,
+          "total_ms": 110.221,
+          "process_wall_ms": 113.202,
+          "peak_rss_kib": 66460,
+          "png_bytes": 237471
+        },
+        {
+          "capture_ms": 27.515,
+          "conversion_ms": 8.641,
+          "encode_ms": 55.201,
+          "buffered_write_ms": 0.189,
+          "save_overhead_ms": 1.23,
+          "total_ms": 93.835,
+          "process_wall_ms": 96.506,
+          "peak_rss_kib": 66612,
+          "png_bytes": 237471
+        },
+        {
+          "capture_ms": 27.407,
+          "conversion_ms": 7.078,
+          "encode_ms": 46.55,
+          "buffered_write_ms": 0.16,
+          "save_overhead_ms": 1.744,
+          "total_ms": 83.879,
+          "process_wall_ms": 86.925,
+          "peak_rss_kib": 66616,
+          "png_bytes": 237471
+        },
+        {
+          "capture_ms": 32.267,
+          "conversion_ms": 7.191,
+          "encode_ms": 47.617,
+          "buffered_write_ms": 0.249,
+          "save_overhead_ms": 1.317,
+          "total_ms": 89.767,
+          "process_wall_ms": 92.733,
+          "peak_rss_kib": 66496,
+          "png_bytes": 237471
+        }
+      ]
+    }
+  ]
+}
